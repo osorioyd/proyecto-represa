@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Proyecto Represa</title>
+  <meta name="description" content="Juego educativo de Cálculo Integral: diseña una mini hidroeléctrica resolviendo integrales.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L10 10 L16 18 L22 6 L30 26 Z' fill='%234f7a3a'/%3E%3Cpath d='M2 26 Q 9 22 16 26 T 30 26 L30 30 L2 30 Z' fill='%231f6a8f'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css">
+  <link rel="stylesheet" href="css/estilos.css">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/13.2.0/math.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="hud">
+    <div class="hud-marca">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+        <path d="M2 26 L10 10 L16 18 L22 6 L30 26 Z" fill="var(--ladera)"/>
+        <path d="M2 26 Q 9 22 16 26 T 30 26 L30 30 L2 30 Z" fill="var(--rio)"/>
+      </svg>
+      <span>Proyecto Represa</span>
+    </div>
+    <div class="hud-datos">
+      <div class="hud-item">
+        <span class="hud-etiqueta">Fondo</span>
+        <span class="hud-valor" id="hud-fondo">$100,0 M</span>
+        <span class="hud-medidor" aria-hidden="true"><span id="hud-barra"></span></span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-etiqueta">Reputación</span>
+        <span class="hud-valor" id="hud-reputacion">0</span>
+      </div>
+    </div>
+  </header>
+
+  <div id="aviso-librerias" class="aviso-error" hidden>
+    No cargaron las librerías de fórmulas. El juego necesita internet la primera vez: recarga la página.
+  </div>
+
+  <main id="app" class="contenido">
+    <noscript>Este juego necesita JavaScript activado.</noscript>
+  </main>
+
+  <footer class="pie">
+    ACA Cálculo Integral · CUN · Prototipo v0.1
+  </footer>
+</body>
+</html>
