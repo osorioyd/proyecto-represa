@@ -438,6 +438,16 @@ button { font: inherit; }
 .tabla-comparativa th[scope="col"]:first-child { text-align: left; padding-left: 0; }
 .tabla-comparativa td { padding-left: 10px; white-space: nowrap; }
 .fila-optima th, .fila-optima td { color: var(--ok); font-weight: 700; }
+/* Nivel de la plataforma (cap. 3): corte en naranja, relleno en azul. */
+.g-corte { fill: var(--marca-relleno); stroke: none; }
+.g-relleno { fill: color-mix(in srgb, var(--rio) 30%, transparent); stroke: none; }
+.g-nivel { stroke: var(--peligro); stroke-width: 2.5; stroke-dasharray: 8 5; }
+.valor-nivel { min-width: 6ch; }
+.leyenda-nivel { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 0.9rem; }
+.leyenda-nivel li { display: flex; gap: 8px; align-items: center; }
+.muestra-area { width: 18px; height: 12px; border-radius: 3px; flex: none; }
+.muestra-corte { background: var(--marca-relleno); border: 1px solid var(--marca); }
+.muestra-relleno { background: color-mix(in srgb, var(--rio) 30%, transparent); border: 1px solid var(--rio); }
 
 /* ---------- Obra en 3D ---------- */
 .fondo-3d { position: fixed; inset: 0; z-index: -1; overflow: hidden; }

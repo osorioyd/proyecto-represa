@@ -131,3 +131,11 @@ test('cada pieza tiene una descripción para mostrar al jugador', () => {
     for (const pieza of partesNuevas(n)) assert.ok(DESCRIPCION_PIEZA[pieza], pieza);
   }
 });
+
+test('los cimientos se construyen en orden: excavación, instrumentos, armadura y concreto (una pieza por misión)', () => {
+  assert.deepEqual(partesNuevas(3), ['excavacion', 'instrumentos', 'armadura', 'cimientos']);
+  assert.deepEqual(piezasReveladas(3, 0, 1 / 4), ['excavacion']);
+  assert.deepEqual(piezasReveladas(3, 3 / 4, 1), ['cimientos']);
+  assert.ok(!partesVisibles(3).includes('muro'), 'el muro empieza a subir en la fase 4');
+  assert.ok(partesNuevas(4).includes('muro'));
+});

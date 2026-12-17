@@ -24,6 +24,7 @@ export const CAPITULOS = [
     titulo: 'Planos calibrados',
     fase: 'Calibrar los instrumentos',
     temas: ['Integral definida', 'Teorema fundamental del cálculo', 'Cambio de límites'],
+    cargar: () => import('./cap3-planos/capitulo.js'),
   },
   {
     id: 'cap4',

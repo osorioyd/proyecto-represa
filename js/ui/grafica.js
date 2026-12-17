@@ -57,17 +57,19 @@ export function crearGrafica({ dominio, rango, etiquetaX = 'x', etiquetaY = 'y',
   return {
     nodo: raiz,
 
-    /** Dibuja una curva y = f(x). */
+    /** Dibuja una curva y = f(x). Devuelve el trazo, para poder quitarlo o reemplazarlo. */
     curva(f, { clase = 'g-curva', pasos = 200, desde = x0, hasta = x1 } = {}) {
       let d = '';
       for (let k = 0; k <= pasos; k += 1) {
         const x = desde + ((hasta - desde) * k) / pasos;
         d += `${k === 0 ? 'M' : 'L'}${sx(x).toFixed(2)},${sy(f(x)).toFixed(2)}`;
       }
-      capaCurvas.append(svg('path', { d, class: clase, fill: 'none' }));
+      const trazo = svg('path', { d, class: clase, fill: 'none' });
+      capaCurvas.append(trazo);
+      return trazo;
     },
 
-    /** Región entre f y g (g = 0 por defecto) en [desde, hasta]. */
+    /** Región entre f y g (g = 0 por defecto) en [desde, hasta]. Devuelve el trazo. */
     region(f, { g = () => 0, desde = x0, hasta = x1, clase = 'g-region', pasos = 120 } = {}) {
       let d = '';
       for (let k = 0; k <= pasos; k += 1) {
@@ -78,7 +80,9 @@ export function crearGrafica({ dominio, rango, etiquetaX = 'x', etiquetaY = 'y',
         const x = desde + ((hasta - desde) * k) / pasos;
         d += `L${sx(x).toFixed(2)},${sy(g(x)).toFixed(2)}`;
       }
-      capaRegiones.append(svg('path', { d: `${d}Z`, class: clase }));
+      const trazo = svg('path', { d: `${d}Z`, class: clase });
+      capaRegiones.append(trazo);
+      return trazo;
     },
 
     /** Reemplaza los rectángulos de Riemann ({x0, x1, xm, altura}). */

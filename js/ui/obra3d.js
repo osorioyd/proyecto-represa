@@ -494,21 +494,98 @@ function crearGrua() {
   return g;
 }
 
-function crearCimientos() {
+/** Excavadora junto al eje del muro y montículos de la tierra removida. */
+const ESCALA_MAQUINARIA = 1.6; // la maquinaria se exagera un poco para que se lea a la distancia del visor
+
+function crearExcavacion() {
   const g = new THREE.Group();
-  const losa = malla(new THREE.BoxGeometry(16, 1.6, 34), mat(COLORES.concretoOscuro));
-  losa.position.set(0, -2.6, 0);
-  g.add(losa);
-  // Encofrado: varillas de acero asomando.
-  const varilla = new THREE.CylinderGeometry(0.08, 0.08, 3, 4);
+  const [x, z] = [7, -9];
+  const base = altura(x, z);
+  const amarillo = mat(COLORES.marca);
+  const oruga = mat('#2e3438');
+  const maquina = new THREE.Group();
+  maquina.position.set(x, base, z);
+  maquina.rotation.y = -0.6;
+  maquina.scale.setScalar(ESCALA_MAQUINARIA);
+  for (const lado of [-1, 1]) {
+    const cadena = malla(new THREE.BoxGeometry(4, 0.9, 0.9), oruga);
+    cadena.position.set(0, 0.45, lado * 1.1);
+    maquina.add(cadena);
+  }
+  const cuerpo = malla(new THREE.BoxGeometry(3, 1.3, 2.4), amarillo);
+  cuerpo.position.y = 1.55;
+  const cabina = malla(new THREE.BoxGeometry(1.3, 1.3, 1.2), mat('#cfd8d6'));
+  cabina.position.set(-0.6, 2.8, 0.5);
+  const brazo = malla(new THREE.BoxGeometry(3.6, 0.45, 0.45), amarillo);
+  brazo.position.set(2.2, 3, -0.3);
+  brazo.rotation.z = 0.55;
+  const antebrazo = malla(new THREE.BoxGeometry(2.6, 0.4, 0.4), amarillo);
+  antebrazo.position.set(4.1, 2.5, -0.3);
+  antebrazo.rotation.z = -0.9;
+  const cucharon = malla(new THREE.BoxGeometry(0.9, 0.8, 1), oruga);
+  cucharon.position.set(4.8, 1.3, -0.3);
+  maquina.add(cuerpo, cabina, brazo, antebrazo, cucharon);
+  g.add(maquina);
+  for (const [mx, mz, radio] of [[2.5, -13, 2.4], [9, -15, 1.9], [4, -17, 1.6]]) {
+    const monticulo = malla(new THREE.ConeGeometry(radio, radio * 0.9, 7), mat('#7a5c3e'));
+    monticulo.position.set(mx, altura(mx, mz) + radio * 0.4, mz);
+    g.add(monticulo);
+  }
+  return g;
+}
+
+/** Estación topográfica en su trípode y limnímetro (regla de nivel) dentro del río. */
+function crearInstrumentos() {
+  const g = new THREE.Group();
+  const [x, z] = [9, 10];
+  const base = altura(x, z);
+  const pata = new THREE.CylinderGeometry(0.06, 0.06, 2.2, 4);
+  const metal = mat('#3d4b55');
+  for (let k = 0; k < 3; k += 1) {
+    const angulo = (k * 2 * Math.PI) / 3;
+    const p = malla(pata, metal, { sombra: false });
+    p.position.set(x + 0.45 * Math.cos(angulo), base + 1, z + 0.45 * Math.sin(angulo));
+    p.rotation.set(0.22 * Math.sin(angulo), 0, -0.22 * Math.cos(angulo));
+    g.add(p);
+  }
+  const estacion = malla(new THREE.BoxGeometry(0.6, 0.7, 0.5), mat(COLORES.marca));
+  estacion.position.set(x, base + 2.3, z);
+  g.add(estacion);
+  g.children.forEach((pieza) => {
+    pieza.position.sub(new THREE.Vector3(x, base, z)).multiplyScalar(ESCALA_MAQUINARIA).add(new THREE.Vector3(x, base, z));
+    pieza.scale.multiplyScalar(ESCALA_MAQUINARIA);
+  });
+  // Limnímetro: franjas rojas y blancas de 0,5 m para leer el nivel del agua.
+  const [lx, lz] = [12, 3.8];
+  for (let k = 0; k < 10; k += 1) {
+    const franja = malla(new THREE.BoxGeometry(0.3, 0.5, 0.12), mat(k % 2 === 0 ? '#c43b2b' : '#f4f1ea'), { sombra: false });
+    franja.position.set(lx, -1.75 + k * 0.5, lz);
+    g.add(franja);
+  }
+  return g;
+}
+
+/** Armadura: varillas de acero y pernos de anclaje que asoman antes del vaciado. */
+function crearArmadura() {
+  const g = new THREE.Group();
+  const varilla = new THREE.CylinderGeometry(0.1, 0.1, 4, 4);
   const acero = mat('#6d5a4a');
   for (let z = -14; z <= 14; z += 2) {
     for (const x of [-2, 2]) {
       const v = malla(varilla, acero, { sombra: false });
-      v.position.set(x, 0, z);
+      v.position.set(x, 1, z); // asoman sobre el agua del cauce
       g.add(v);
     }
   }
+  return g;
+}
+
+/** Losa de cimentación vaciada en el cauce. */
+function crearCimientos() {
+  const g = new THREE.Group();
+  const losa = malla(new THREE.BoxGeometry(16, 1.6, 34), mat(COLORES.concretoOscuro));
+  losa.position.set(0, -1.2, 0); // su cara superior queda medio metro sobre el agua del río
+  g.add(losa);
   return g;
 }
 
@@ -716,6 +793,9 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     grua: crearGrua(),
     contenedores: crearContenedores(),
     taller: crearTaller(),
+    excavacion: crearExcavacion(),
+    instrumentos: crearInstrumentos(),
+    armadura: crearArmadura(),
     cimientos: crearCimientos(),
     muro: crearMuro(),
     torres: crearTorres(),

@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** prototipo v0.3. Los capítulos 1 y 2 son jugables; los capítulos 3 a 6 aparecen en el mapa como "En construcción". Cada capítulo se desbloquea al terminar el anterior.
+**Estado:** prototipo v0.4. Los capítulos 1, 2 y 3 son jugables; los capítulos 4 a 6 aparecen en el mapa como "En construcción". Cada capítulo se desbloquea al terminar el anterior.
 
 ## Cómo jugarlo
 
@@ -34,8 +34,8 @@ La mini hidroeléctrica se construye en 3D (Three.js, estilo low-poly) a medida 
 | 0 | - | Valle del río, bosque y pueblo |
 | 1 | Topografía | Estacas, lindero del lote con franjas de Riemann y el dron |
 | 2 | Taller | Materiales, grúa torre, contenedores y taller |
-| 3 | Planos | Cimientos del muro sobre el cauce |
-| 4 | Embalse y cableado | Muro a media altura, embalse llenándose, torres y cable (catenaria) |
+| 3 | Planos | Excavadora, estación topográfica y limnímetro, armadura de acero y losa de cimentación |
+| 4 | Embalse y cableado | El muro empieza a subir, embalse llenándose, torres y cable (catenaria) |
 | 5 | Tanques y turbinas | Tanque de carga, tubería de presión y casa de máquinas |
 | 6 | Muro y negocio | Muro completo con compuertas, vertedero, embalse lleno y el pueblo con luz al atardecer |
 
@@ -86,9 +86,12 @@ juego/
 │       ├── cap1-topografia/
 │       │   ├── logica.js       Terreno, área exacta y reglas de liquidación
 │       │   └── capitulo.js     Misiones 1-3 y la liquidación
-│       └── cap2-taller/
-│           ├── logica.js       Plantas de concreto, contrato e integrales de referencia
-│           └── capitulo.js     Misiones 1-4, la decisión del contrato y la interventoría
+│       ├── cap2-taller/
+│       │   ├── logica.js       Plantas de concreto, contrato e integrales de referencia
+│       │   └── capitulo.js     Misiones 1-4, la decisión del contrato y la interventoría
+│       └── cap3-planos/
+│           ├── logica.js       Perfil del lecho, nivel de equilibrio e integrales de referencia
+│           └── capitulo.js     Misiones 1-4, la decisión del nivel y la interventoría
 ├── scripts/servidor.mjs        Servidor local sin caché para desarrollo (npm start)
 └── tests/                      Pruebas con node:test
 ```
@@ -122,6 +125,16 @@ Las constantes están en `js/ui/pregunta.js` (costos de error y de pista) y en `
 3. **Vibradora y compuerta (trigonométricas):** ∫sen³x·cos²x dx, la sustitución x = 3 sen θ y el área del cuarto de círculo ∫₀³ √(9 − x²) dx = 9π/4.
 4. **La dosis de aditivo (fracciones parciales):** (5x + 7)/((x + 1)(x + 2)) = 2/(x + 1) + 3/(x + 2) y su integral 2 ln|x + 1| + 3 ln|x + 2|.
 5. **Interventoría:** cobra el sobrecosto del contrato, compara las plantas por metro cúbico y sella la fase completada (el campamento ya quedó construido en el panel de obra en vivo).
+
+### Capítulo 3: Planos calibrados (Tema 5)
+
+1. **Nivel de la fundación (integral definida y TFC):** el perfil del lecho es p(x) = 1 + x/2 + (x³ − 9x² + 18x)/8 en [0, 6] m. El jugador halla una antiderivada, calcula el área con el TFC (15 m²) y **decide a qué altura deja la plataforma**: lo que se corta sirve para rellenar y cada m² sin compensar cuesta $1,6 M de acarreo. Esta es la decisión apoyada en matemáticas: el corte y el relleno se compensan cuando ∫₀⁶ (p(x) − h) dx = 0, es decir 15 − 6h = 0 → h = 2,5 m (+150 de reputación). Con h = 3 m faltan 3 m² de tierra y se pierden $4,8 M.
+2. **Calibración del limnímetro (TFC parte 1 y cambio de límites):** si V(t) = ∫₀ᵗ 6s·e^(−s²) ds, entonces V′(t) = 6t·e^(−t²); con u = s² los límites pasan de [0, 2] a [0, 4] y V(2) = 3(1 − e^(−4)) ≈ 2,945.
+3. **Los pernos de anclaje (por partes con límites):** ∫₁^e x·ln x dx; la integral que queda usa los mismos límites, [x²/2 · ln x]₁^e = e²/2 y el total es (e² + 1)/4 ≈ 2,097.
+4. **El drenaje de la cimentación (fracciones parciales y síntesis):** ∫₂³ dx/(x² − 1) = ½ ln(3/2) ≈ 0,2027; ∫₁⁴ e^(√x) dx con u = √x (límites de 1 a 2) y luego por partes = 2e² ≈ 14,778.
+5. **Interventoría:** cobra el acarreo del nivel elegido, muestra el corte y el relleno sobre el perfil y explica el nivel de equilibrio.
+
+Son los ejemplos de las diapositivas del Tema 5, adaptados a la obra.
 
 ## Cómo agregar un capítulo
 

@@ -5,7 +5,7 @@ export const ETAPAS = [
   { n: 0, titulo: 'Terreno virgen', construye: 'El valle del río antes de la obra.' },
   { n: 1, capitulo: 'cap1', titulo: 'Lote medido', construye: 'Vuelo del dron, estacas topográficas y lindero del lote.' },
   { n: 2, capitulo: 'cap2', titulo: 'Campamento de obra', construye: 'Materiales, grúa torre, contenedores y taller.' },
-  { n: 3, capitulo: 'cap3', titulo: 'Cimientos', construye: 'Excavación y cimentación del muro sobre el cauce.' },
+  { n: 3, capitulo: 'cap3', titulo: 'Cimientos', construye: 'Excavación, instrumentos calibrados, armadura de acero y cimentación del muro sobre el cauce.' },
   { n: 4, capitulo: 'cap4', titulo: 'Embalse y línea eléctrica', construye: 'El muro sube, el embalse empieza a llenarse y se tienden las torres y el cable hacia el pueblo.' },
   { n: 5, capitulo: 'cap5', titulo: 'Tanque y casa de máquinas', construye: 'Tanque de carga, tubería de presión y casa de máquinas con las turbinas.' },
   { n: 6, capitulo: 'cap6', titulo: 'Represa inaugurada', construye: 'Muro completo con compuertas, embalse lleno y el pueblo con luz.' },
@@ -29,8 +29,11 @@ const PIEZAS = {
   grua: { desde: 2, hasta: 6 }, // se desmonta al inaugurar, después de levantar el muro
   contenedores: { desde: 2, hasta: 6 },
   taller: { desde: 2, hasta: 6 },
+  excavacion: { desde: 3, hasta: 5 }, // la excavadora sigue mientras sube el muro
+  instrumentos: { desde: 3, hasta: PERMANENTE }, // el limnímetro se queda midiendo el río
+  armadura: { desde: 3, hasta: 4 }, // las varillas quedan dentro del muro cuando este sube
   cimientos: { desde: 3, hasta: PERMANENTE },
-  muro: { desde: 3, hasta: PERMANENTE },
+  muro: { desde: 4, hasta: PERMANENTE },
   torres: { desde: 4, hasta: PERMANENTE },
   cable: { desde: 4, hasta: PERMANENTE },
   tanque: { desde: 5, hasta: PERMANENTE },
@@ -55,7 +58,10 @@ export const DESCRIPCION_PIEZA = {
   grua: 'Grúa torre instalada y certificada',
   contenedores: 'Contenedores de bodega en su lugar',
   taller: 'Taller de herramientas montado',
-  cimientos: 'Cimientos del muro sobre el cauce',
+  excavacion: 'Excavación al nivel de la plataforma',
+  instrumentos: 'Estación topográfica y limnímetro calibrados',
+  armadura: 'Armadura de acero y pernos de anclaje',
+  cimientos: 'Losa de cimentación vaciada sobre el cauce',
   muro: 'El muro empieza a levantarse',
   torres: 'Torres de la línea eléctrica en pie',
   cable: 'Cable tendido hacia el pueblo',
@@ -67,7 +73,7 @@ export const DESCRIPCION_PIEZA = {
   lucesPueblo: '¡El pueblo se ilumina!',
 };
 
-const ALTURA_MURO = [0, 0, 0, 3, 10, 12, 18]; // metros
+const ALTURA_MURO = [0, 0, 0, 0, 10, 12, 18]; // metros: el muro empieza a subir en la fase 4
 const NIVEL_EMBALSE = [-1, -1, -1, -1, 6, 9, 15]; // −1 = solo el cauce del río
 
 const acotar = (n) => Math.max(0, Math.min(ETAPA_FINAL, Math.trunc(Number(n) || 0)));

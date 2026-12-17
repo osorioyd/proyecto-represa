@@ -47,3 +47,6 @@ export function millones(valor) {
 export function numero(valor, decimales = 3) {
   return valor.toLocaleString('es-CO', { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 }
+
+/** Número con coma decimal para usar dentro de LaTeX: {,} evita que KaTeX la separe como puntuación. */
+export const numeroTex = (valor, decimales = 3) => numero(valor, decimales).replace(',', '{,}');
