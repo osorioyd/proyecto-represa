@@ -20,11 +20,14 @@ export function el(etiqueta, atributos = {}, ...hijos) {
   return nodo;
 }
 
+/** Notación del curso en español: \sin se muestra como "sen" (también en la vista previa de math.js). */
+const MACROS_ESPANOL = Object.freeze({ '\\sin': '\\operatorname{sen}' });
+
 /** Fórmula renderizada con KaTeX; si KaTeX no cargó, muestra el código LaTeX. */
 export function tex(codigo, { bloque = false } = {}) {
   const nodo = el(bloque ? 'div' : 'span', { class: bloque ? 'tex tex-bloque' : 'tex' });
   if (window.katex) {
-    window.katex.render(codigo, nodo, { displayMode: bloque, throwOnError: false });
+    window.katex.render(codigo, nodo, { displayMode: bloque, throwOnError: false, macros: { ...MACROS_ESPANOL } });
   } else {
     nodo.textContent = codigo;
   }

@@ -65,3 +65,54 @@ test('estrellasPorPerdidas: 3★ hasta 8 M, 2★ hasta 18 M, 1★ por encima', (
   assert.equal(estrellasPorPerdidas(18), 2);
   assert.equal(estrellasPorPerdidas(30), 1);
 });
+
+test('el progreso de un capítulo en curso se guarda pregunta por pregunta y sobrevive a recargar', () => {
+  const almacen = almacenFalso();
+  const e = crearEstado(almacen);
+  const memoria = e.capituloEnCurso('cap1');
+  memoria.guardar('cap1-dx', { intentos: 1, terminada: true, acierto: true, valor: '2/n' });
+  memoria.guardar('declaracion', { n: 5, metodo: 'medio', estimado: 17.44 });
+  const otra = crearEstado(almacen).capituloEnCurso('cap1');
+  assert.deepEqual(otra.leer('cap1-dx'), { intentos: 1, terminada: true, acierto: true, valor: '2/n' });
+  assert.deepEqual(otra.leer('declaracion'), { n: 5, metodo: 'medio', estimado: 17.44 });
+  assert.equal(otra.leer('cap1-limite'), undefined);
+});
+
+test('el capítulo en curso recuerda el fondo y la reputación con que empezó', () => {
+  const almacen = almacenFalso();
+  const e = crearEstado(almacen);
+  e.gastar(10, 'Capítulo anterior', 'cap0');
+  assert.deepEqual(e.capituloEnCurso('cap1').inicio, { fondo: 90, reputacion: 0 });
+  e.gastar(3, 'Revisión técnica', 'cap1');
+  e.ganarReputacion(100, 'Acierto', 'cap1');
+  assert.deepEqual(crearEstado(almacen).capituloEnCurso('cap1').inicio, { fondo: 90, reputacion: 0 }, 'al volver no se reinicia el punto de partida');
+});
+
+test('completar el capítulo o reiniciar la partida borra el progreso en curso', () => {
+  const e = crearEstado(almacenFalso());
+  e.capituloEnCurso('cap1').guardar('cap1-dx', { terminada: true });
+  e.completarCapitulo('cap1', { estrellas: 3 });
+  assert.equal(e.capituloEnCurso('cap1').leer('cap1-dx'), undefined);
+  e.capituloEnCurso('cap2').guardar('cap2-u', { terminada: true });
+  e.reiniciar();
+  assert.equal(e.capituloEnCurso('cap2').leer('cap2-u'), undefined);
+});
+
+test('una partida guardada antes de esta versión se sigue cargando', () => {
+  const almacen = almacenFalso();
+  almacen.setItem('represa.v1', JSON.stringify({ fondo: 80, reputacion: 300, capitulos: { cap1: { estrellas: 2 } }, bitacora: [] }));
+  const e = crearEstado(almacen);
+  assert.equal(e.fondo, 80);
+  assert.equal(e.capituloEnCurso('cap2').leer('cap2-u'), undefined);
+  assert.deepEqual(e.capituloEnCurso('cap2').inicio, { fondo: 80, reputacion: 300 });
+});
+
+test('un progreso en curso dañado en el almacenamiento no impide jugar el capítulo', () => {
+  for (const enCurso of [null, 'texto', { cap1: null }, { cap1: { inicio: { fondo: 90 } } }]) {
+    const almacen = almacenFalso();
+    almacen.setItem('represa.v1', JSON.stringify({ fondo: 90, reputacion: 10, capitulos: {}, bitacora: [], enCurso }));
+    const memoria = crearEstado(almacen).capituloEnCurso('cap1');
+    memoria.guardar('cap1-dx', { terminada: true });
+    assert.deepEqual(memoria.leer('cap1-dx'), { terminada: true }, JSON.stringify(enCurso));
+  }
+});

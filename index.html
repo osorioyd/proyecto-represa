@@ -6,6 +6,15 @@
   <title>Proyecto Represa</title>
   <meta name="description" content="Juego educativo de Cálculo Integral: diseña una mini hidroeléctrica resolviendo integrales.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L10 10 L16 18 L22 6 L30 26 Z' fill='%234f7a3a'/%3E%3Cpath d='M2 26 Q 9 22 16 26 T 30 26 L30 30 L2 30 Z' fill='%231f6a8f'/%3E%3C/svg%3E">
+  <script>
+    // Aplica el tema antes de pintar para evitar un destello. Misma regla que js/ui/tema.js.
+    (function () {
+      var guardado = null;
+      try { guardado = localStorage.getItem('represa.tema'); } catch (e) { /* almacenamiento bloqueado */ }
+      var sistemaOscuro = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = guardado === 'dark' || guardado === 'light' ? guardado : (sistemaOscuro ? 'dark' : 'light');
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -43,6 +52,10 @@
         <span class="hud-valor" id="hud-reputacion">0</span>
       </div>
     </div>
+    <button type="button" id="boton-tema" class="boton-tema" aria-pressed="false" aria-label="Cambiar a modo oscuro">
+      <svg class="icono-luna" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      <svg class="icono-sol" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
   </header>
 
   <div id="aviso-librerias" class="aviso-error" hidden>
@@ -54,7 +67,7 @@
   </main>
 
   <footer class="pie">
-    ACA Cálculo Integral · CUN · Prototipo v0.1
+    ACA Cálculo Integral · CUN · Prototipo v0.3
   </footer>
 </body>
 </html>

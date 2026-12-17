@@ -10,7 +10,7 @@ import { crearPregunta } from '../../ui/pregunta.js';
 import { METODOS, rectangulos, sumaRiemann, paso } from '../../core/riemann.js';
 import { verificarNumero, verificarEquivalencia, verificarAntiderivada } from '../../core/respuestas.js';
 import { estrellasPorPerdidas } from '../../core/estado.js';
-import { ETAPAS } from '../../core/obra.js';
+import { encabezadoMision, reglasGenerales, estrellasNodo, faseCompletada } from '../../ui/mision.js';
 import {
   TERRENO,
   SECTOR,
@@ -23,20 +23,21 @@ import {
 
 const NOMBRE_METODO = { izquierda: 'Extremo izquierdo', derecha: 'Extremo derecho', medio: 'Punto medio' };
 const CAP = 'cap1';
-
-function encabezadoMision(numero, titulo, bajada) {
-  return el('header', { class: 'mision-cab' },
-    el('span', { class: 'mision-num' }, `Misión ${numero}`),
-    el('h2', {}, titulo),
-    bajada ? el('p', { class: 'bajada' }, bajada) : null,
-  );
-}
+const ETAPA = 1;
+const MISIONES = ['Vuelo de reconocimiento', 'El abogado del vecino', 'La escritura oficial'];
+const MISION = Object.freeze({ VUELO: 0, ABOGADO: 1, ESCRITURA: 2 });
+const CLAVE_DECLARACION = 'declaracion';
 
 export default {
+  misiones: MISIONES,
+
   montar(contenedor, ctx) {
     const { estado } = ctx;
-    const fondoAlInicio = estado.fondo;
-    const repAlInicio = estado.reputacion;
+    // Lo resuelto se guarda al momento: al volver al capítulo se retoma donde quedó, sin cobrar ni sumar dos veces.
+    const memoria = estado.capituloEnCurso(CAP);
+    const ctxCap = { ...ctx, capitulo: CAP, memoria };
+    const { fondo: fondoAlInicio, reputacion: repAlInicio } = memoria.inicio;
+    const completarMision = (indice, resultado) => ctx.completarMision?.(indice, { silencioso: Boolean(resultado?.restaurada) });
     const declaracion = { n: null, metodo: null, estimado: null };
     let aciertos = 0;
     let preguntas = 0;
@@ -52,7 +53,7 @@ export default {
     // ---------- Briefing ----------
     pagina.append(
       el('section', { class: 'briefing' },
-        el('span', { class: 'sello' }, 'Capítulo 1 · Tema 1'),
+        el('span', { class: 'sello' }, 'Capítulo 1'),
         el('h1', {}, 'Topografía del terreno'),
         parrafo(
           'La alcaldía de San Rafael del Río aprobó comprar el lote donde irá la represa. ',
@@ -65,18 +66,14 @@ export default {
           '. Cada hectárea de diferencia frente al área real cuesta ', el('strong', {}, millones(PRECIO_HECTAREA)),
           ': si declaras de más, pagas tierra que no existe; si declaras de menos, pagas multa.',
         ),
-        el('ul', { class: 'reglas' },
-          el('li', {}, 'Respuesta incorrecta: revisión técnica de $3,0 M.'),
-          el('li', {}, 'Pista: $1,5 M. Formato o sintaxis inválidos no se cobran.'),
-          el('li', {}, 'Acierto al primer intento: +100 de reputación; con reintentos: +50.'),
-        ),
+        reglasGenerales(),
       ),
     );
 
     // ---------- Misión 1: Riemann interactivo ----------
     const m1 = el('section', { class: 'mision', id: 'mision-1' });
     pagina.append(m1);
-    m1.append(encabezadoMision(1, 'Vuelo de reconocimiento',
+    m1.append(encabezadoMision(1, MISIONES[MISION.VUELO],
       'Elige cuántas franjas medir y en qué punto toma el dron la altura de cada una. La suma de los rectángulos es tu estimación.'));
 
     const grafica = crearGrafica({
@@ -158,8 +155,9 @@ export default {
       );
     }
 
-    function declarar(est) {
+    function declarar(est, { restaurada = false } = {}) {
       Object.assign(declaracion, { n, metodo, estimado: est });
+      if (!restaurada) memoria.guardar(CLAVE_DECLARACION, { ...declaracion });
       deslizador.disabled = true;
       botonesMetodo.forEach((b) => { b.disabled = true; });
       botonDeclarar.disabled = true;
@@ -167,17 +165,25 @@ export default {
         el('p', { class: 'retro retro-ok' },
           `Declaraste ${numero(est)} ha. La notaría verificará el área exacta al cierre del capítulo.`),
       );
+      completarMision(MISION.VUELO, { restaurada });
       mision2();
     }
 
     actualizar();
+    const declaracionPrevia = memoria.leer(CLAVE_DECLARACION);
+    if (declaracionPrevia) {
+      ({ n, metodo } = declaracionPrevia);
+      deslizador.value = n;
+      actualizar();
+      declarar(declaracionPrevia.estimado, { restaurada: true });
+    }
 
     // ---------- Misión 2: el límite de la suma ----------
     function mision2() {
       const m2 = el('section', { class: 'mision', id: 'mision-2' });
       pagina.append(m2);
       m2.append(
-        encabezadoMision(2, 'El abogado del vecino',
+        encabezadoMision(2, MISIONES[MISION.ABOGADO],
           'El dueño del predio vecino impugna la medición del sector de la cantera. Demuestra su área exacta con el límite de la suma de Riemann.'),
         parrafo('Sector de la cantera: ', tex('y = x^2'), ' entre ', tex('x = 0'), ' y ', tex('x = 2'), ', con ', tex('n'), ' franjas y extremos derechos.'),
       );
@@ -198,7 +204,7 @@ export default {
         verificar: (v) => verificarEquivalencia(ctx.compilar, v, ({ n: k }) => 2 / k, [{ n: 3 }, { n: 7 }, { n: 11.5 }]),
         pista: parrafo('Usa ', tex('\\Delta x = \\frac{b-a}{n}'), '.'),
         solucion: parrafo(tex('\\Delta x = \\frac{2-0}{n} = \\frac{2}{n}')),
-      }, { ...ctx, capitulo: CAP }, (r) => { anotar(r); cola.append(p2); p2.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      }, ctxCap, (r) => { anotar(r); cola.append(p2); if (!r.restaurada) p2.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 
       const p2 = crearPregunta({
         id: 'cap1-termino',
@@ -212,7 +218,7 @@ export default {
         ],
         pista: parrafo('Primero eleva ', tex('x_i'), ' al cuadrado y luego multiplica por ', tex('\\Delta x = \\frac{2}{n}'), '.'),
         solucion: parrafo(tex('f(x_i)\\Delta x = \\left(\\frac{2i}{n}\\right)^2 \\cdot \\frac{2}{n} = \\frac{4i^2}{n^2}\\cdot\\frac{2}{n} = \\frac{8i^2}{n^3}')),
-      }, { ...ctx, capitulo: CAP }, (r) => { anotar(r); cola.append(p3); p3.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      }, ctxCap, (r) => { anotar(r); cola.append(p3); if (!r.restaurada) p3.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 
       const p3 = crearPregunta({
         id: 'cap1-limite',
@@ -227,7 +233,7 @@ export default {
         verificar: (v) => verificarNumero(v, SECTOR.areaExacta),
         pista: parrafo('Cuando ', tex('n'), ' es muy grande, ', tex('n(n+1)(2n+1) \\approx 2n^3'), '.'),
         solucion: parrafo(tex('\\lim_{n\\to\\infty} \\frac{8}{6}\\cdot\\frac{2n^3 + 3n^2 + n}{n^3} = \\frac{8}{6}\\cdot 2 = \\frac{8}{3} \\approx 2.667\\ \\text{ha}')),
-      }, { ...ctx, capitulo: CAP }, (r) => { anotar(r); mision3(); });
+      }, ctxCap, (r) => { anotar(r); completarMision(MISION.ABOGADO, r); mision3(); });
 
       cola.append(p1);
       m2.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -238,7 +244,7 @@ export default {
       const m3 = el('section', { class: 'mision', id: 'mision-3' });
       pagina.append(m3);
       m3.append(
-        encabezadoMision(3, 'La escritura oficial',
+        encabezadoMision(3, MISIONES[MISION.ESCRITURA],
           'La notaría no acepta aproximaciones: necesita el área exacta del lote completo, calculada con el Teorema Fundamental del Cálculo.'),
         tex(`${TERRENO.tex}, \\quad x \\in [0, 4]`, { bloque: true }),
       );
@@ -254,7 +260,7 @@ export default {
         verificar: (v) => verificarAntiderivada(ctx.compilar, v, TERRENO.f),
         pista: parrafo('Regla de la potencia término a término: ', tex('\\int x^k\\,dx = \\frac{x^{k+1}}{k+1} + C'), '.'),
         solucion: parrafo(tex(TERRENO.texF)),
-      }, { ...ctx, capitulo: CAP }, (r) => { anotar(r); cola.append(q2); q2.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      }, ctxCap, (r) => { anotar(r); cola.append(q2); if (!r.restaurada) q2.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 
       const q2 = crearPregunta({
         id: 'cap1-area-exacta',
@@ -265,7 +271,7 @@ export default {
         verificar: (v) => verificarNumero(v, TERRENO.areaExacta),
         pista: parrafo(tex('F(4) = -\\frac{256}{16} + \\frac{64}{3} + \\frac{16}{2} + 4'), ' y ', tex('F(0) = 0'), '.'),
         solucion: parrafo(tex('A = -16 + \\frac{64}{3} + 8 + 4 = \\frac{52}{3} \\approx 17.333\\ \\text{ha}')),
-      }, { ...ctx, capitulo: CAP }, (r) => { anotar(r); liquidacion(); });
+      }, ctxCap, (r) => { anotar(r); completarMision(MISION.ESCRITURA, r); liquidacion(); });
 
       cola.append(q1);
       m3.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -306,8 +312,6 @@ export default {
         exacto: 'Tu declaración coincidió con el área exacta.',
       }[liq.tipo];
 
-      const visorObra = el('div', { class: 'visor-3d visor-capitulo' },
-        el('span', { class: 'visor-ayuda' }, 'Arrastra para girar'));
       const seccion = el('section', { class: 'mision liquidacion', id: 'liquidacion' },
         encabezadoMision('final', 'Liquidación en la notaría', textoTipo),
         el('div', { class: 'mesa' },
@@ -325,8 +329,7 @@ export default {
                 el('tr', {}, el('th', { scope: 'row' }, 'Preguntas acertadas'), el('td', {}, `${aciertos} de ${preguntas}`)),
               ),
             ),
-            el('p', { class: 'estrellas', 'aria-label': `${estrellas} de 3 estrellas` },
-              '★'.repeat(estrellas), el('span', { class: 'apagadas' }, '★'.repeat(3 - estrellas))),
+            estrellasNodo(estrellas, { animar: true }),
           ),
         ),
         el('div', { class: 'analisis' },
@@ -342,24 +345,13 @@ export default {
             'así que con pocas franjas ya se acerca al área exacta. Por eso el método importa tanto como el número de franjas.',
           ),
         ),
-        el('div', { class: 'obra-avanza' },
-          el('div', { class: 'avance-leyenda' },
-            el('span', { class: 'etiqueta-vista', 'data-tipo': 'actual' }, 'La obra avanza'),
-            el('h3', {}, ETAPAS[1].titulo),
-            el('p', {}, ETAPAS[1].construye),
-          ),
-          visorObra,
-        ),
+        faseCompletada(ETAPA),
         el('div', { class: 'acciones' },
           el('button', { type: 'button', class: 'btn btn-pri', onclick: () => ctx.alSalir() }, 'Volver al mapa de la obra'),
         ),
       );
       pagina.append(seccion);
       seccion.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      // Fase 1 construida: las estacas, el lindero y el dron emergen sobre el valle.
-      ctx.montarObra?.(visorObra, { etapa: 0, modo: 'visor', acercar: true }).then((obra) => {
-        if (obra) setTimeout(() => obra.ponerEtapa(1, { animar: true }), 700);
-      });
     }
   },
 };

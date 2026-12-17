@@ -1,10 +1,16 @@
-// Punto de entrada: portada, mapa de la obra, carga de capítulos, HUD y fin de partida.
+// Punto de entrada: portada, mapa de la obra, carga de capítulos y fin de partida.
 
 import { crearEstado, FONDO_INICIAL } from './core/estado.js';
 import { crearCompilador } from './core/respuestas.js';
 import { CAPITULOS } from './capitulos/index.js';
-import { ETAPAS, ETAPA_FINAL, etapaDeAvance } from './core/obra.js';
+import { ETAPAS, ETAPA_FINAL, etapaDeAvance, porcentajeObra } from './core/obra.js';
+import { ESTADO_CAPITULO, estadoCapitulo, leerDesbloqueoDev, sePuedeJugar, esPractica, CLAVE_DESBLOQUEO_DEV } from './core/progreso.js';
 import { el, millones } from './ui/dom.js';
+import { iniciarTema } from './ui/tema.js';
+import { iniciarHud } from './ui/hud.js';
+import { icono } from './ui/iconos.js';
+import { estrellasNodo } from './ui/mision.js';
+import { crearPanelObra } from './ui/panelObra.js';
 
 // ---------- Escenas 3D (se cargan aparte: si Three.js falla, el juego sigue sin 3D) ----------
 let escenas = [];
@@ -44,11 +50,9 @@ function almacenSeguro() {
   }
 }
 
-const estado = crearEstado(almacenSeguro());
+const almacen = almacenSeguro();
+const estado = crearEstado(almacen);
 const app = document.getElementById('app');
-const hudFondo = document.getElementById('hud-fondo');
-const hudBarra = document.getElementById('hud-barra');
-const hudRep = document.getElementById('hud-reputacion');
 
 const ctxBase = {
   estado,
@@ -57,15 +61,7 @@ const ctxBase = {
   montarObra,
 };
 
-function pintarHud() {
-  hudFondo.textContent = millones(estado.fondo);
-  const pct = Math.max(0, Math.min(100, (estado.fondo / FONDO_INICIAL) * 100));
-  hudBarra.style.width = `${pct}%`;
-  hudBarra.dataset.nivel = pct > 50 ? 'alto' : pct > 20 ? 'medio' : 'bajo';
-  hudRep.textContent = estado.reputacion.toLocaleString('es-CO');
-  if (estado.enQuiebra) mostrarQuiebra();
-}
-estado.suscribir(pintarHud);
+const estadoDeCapitulo = (indice) => estadoCapitulo(CAPITULOS, indice, estado.capitulos, { desbloqueoTotal: leerDesbloqueoDev(almacen) });
 
 // ---------- Portada ----------
 function portada() {
@@ -86,7 +82,7 @@ function portada() {
       el('dl', { class: 'reglas-portada' },
         el('div', {}, el('dt', {}, 'Fondo de contingencia'), el('dd', {}, `Empiezas con ${millones(FONDO_INICIAL)}. Los errores, las pistas y las malas decisiones lo gastan. Si llega a cero, la alcaldía cancela el proyecto.`)),
         el('div', {}, el('dt', {}, 'Reputación'), el('dd', {}, 'Es tu puntaje: +100 por acertar al primer intento, +50 con reintentos y bonos por decisiones eficientes.')),
-        el('div', {}, el('dt', {}, 'Victoria'), el('dd', {}, 'Completa las 6 fases de la obra con fondo mayor que cero e inaugura la represa. Cada fase da de 1 a 3 estrellas.')),
+        el('div', {}, el('dt', {}, 'Victoria'), el('dd', {}, 'Completa las 6 fases de la obra con fondo mayor que cero e inaugura la represa. Cada misión resuelta levanta una parte de la obra.')),
       ),
       el('div', { class: 'acciones' },
         el('button', { type: 'button', class: 'btn btn-pri btn-grande', onclick: mapa }, enCurso ? 'Continuar la obra' : 'Empezar la obra'),
@@ -109,17 +105,40 @@ function pedirReinicio(zona) {
 }
 
 // ---------- Mapa de la obra ----------
-function mapa() {
-  limpiarEscenas();
-  const completados = CAPITULOS.filter((c) => estado.capitulos[c.id]).length;
-  const victoria = completados === CAPITULOS.length && !estado.enQuiebra;
-  const avance = etapaDeAvance(estado.capitulos);
+function cabeceraMapa(completados, avance) {
+  const porcentaje = Math.round(porcentajeObra(avance));
+  return el('header', { class: 'mapa-cab' },
+    el('div', {},
+      el('h1', {}, 'Mapa de la obra'),
+      el('p', {}, `${completados} de ${CAPITULOS.length} fases completadas`),
+    ),
+    el('div', {
+      class: 'progreso-obra',
+      role: 'progressbar',
+      'aria-label': 'Avance de la obra',
+      'aria-valuemin': 0,
+      'aria-valuemax': 100,
+      'aria-valuenow': porcentaje,
+    },
+    el('span', { class: 'progreso-etiqueta' }, 'Obra'),
+    el('span', { class: 'barra-obra' }, el('span', { class: 'barra-obra-relleno', style: `width: ${porcentaje}%` })),
+    el('strong', {}, `${porcentaje} %`)),
+  );
+}
 
-  // Visor 3D del avance: muestra la obra según las fases completadas y permite previsualizar cada fase.
+function avisoModoDesarrollo() {
+  return el('p', { class: 'aviso-dev' },
+    icono('herramienta'),
+    `Modo desarrollador: todos los capítulos están desbloqueados (localStorage "${CLAVE_DESBLOQUEO_DEV}").`);
+}
+
+/** Visor 3D del avance real, con botones para previsualizar cómo se construye cada fase. */
+function crearVisorAvance(avance) {
   const visor = el('div', { class: 'visor-3d' }, el('span', { class: 'visor-ayuda' }, 'Arrastra para girar · rueda para acercar'));
-  const leyendaTitulo = el('h2', {});
-  const leyendaTexto = el('p', {});
-  const etiquetaVista = el('span', { class: 'etiqueta-vista' });
+  const titulo = el('h2', {});
+  const texto = el('p', {});
+  const etiqueta = el('span', { class: 'etiqueta-vista' });
+  const botonVolver = el('button', { type: 'button', class: 'btn btn-texto', hidden: true, onclick: () => verEtapa(avance) }, 'Volver a mi avance');
   let obra = null;
   const chips = ETAPAS.map((e) => el('button', {
     type: 'button',
@@ -128,90 +147,140 @@ function mapa() {
     onclick: () => verEtapa(e.n, { construir: true }),
   }, e.n === 0 ? 'Inicio' : `Fase ${e.n}`));
 
-  function verEtapa(n, { construir = false } = {}) {
-    const e = ETAPAS[n];
-    leyendaTitulo.textContent = e.titulo;
-    leyendaTexto.textContent = e.construye;
-    etiquetaVista.textContent = n === avance ? 'Tu avance actual' : n > avance ? 'Vista previa: aún no construido' : 'Fase ya construida';
-    etiquetaVista.dataset.tipo = n === avance ? 'actual' : n > avance ? 'previa' : 'hecha';
-    chips.forEach((c, i) => c.setAttribute('aria-pressed', String(i === n)));
-    if (!obra) return;
-    if (construir && n > 0) {
-      obra.ponerEtapa(n - 1);
-      obra.ponerEtapa(n, { animar: true });
-    } else {
-      obra.ponerEtapa(n);
-    }
+  function tipoDeVista(n) {
+    if (n === avance) return { tipo: 'actual', texto: 'Tu avance actual' };
+    if (n > avance) return { tipo: 'previa', texto: 'Vista previa: aún no construido' };
+    return { tipo: 'hecha', texto: 'Fase ya construida' };
   }
+
+  function verEtapa(n, { construir = false } = {}) {
+    const vista = tipoDeVista(n);
+    titulo.textContent = ETAPAS[n].titulo;
+    texto.textContent = ETAPAS[n].construye;
+    etiqueta.textContent = vista.texto;
+    etiqueta.dataset.tipo = vista.tipo;
+    chips.forEach((c, i) => c.setAttribute('aria-pressed', String(i === n)));
+    botonVolver.hidden = n === avance; // solo tiene sentido mientras se mira otra fase
+    if (!obra) return;
+    if (construir && n > 0) obra.ponerEtapa(n - 1);
+    obra.ponerEtapa(n, { animar: construir });
+  }
+
+  const nodo = el('section', { class: 'avance', 'aria-label': 'Avance de la obra en 3D' },
+    visor,
+    el('div', { class: 'avance-leyenda' },
+      etiqueta,
+      titulo,
+      texto,
+      el('div', { class: 'chips-etapa', role: 'group', 'aria-label': 'Ver la obra en cada fase' }, chips),
+      botonVolver,
+    ),
+  );
+
+  function mostrarFase(n) {
+    verEtapa(n, { construir: true });
+    visor.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function iniciar() {
+    verEtapa(avance);
+    montarObra(visor, { etapa: avance, modo: 'visor' }).then((o) => { obra = o; });
+  }
+
+  return { nodo, iniciar, mostrarFase };
+}
+
+function estadoVisualFase(capitulo, estadoFase) {
+  const anterior = CAPITULOS[capitulo.numero - 2];
+  switch (estadoFase) {
+    case ESTADO_CAPITULO.HECHO:
+      return estrellasNodo(estado.capitulos[capitulo.id].estrellas);
+    case ESTADO_CAPITULO.DISPONIBLE:
+      return el('span', { class: 'insignia insignia-siguiente' }, 'Siguiente fase');
+    case ESTADO_CAPITULO.BLOQUEADO:
+      return el('span', { class: 'insignia insignia-bloqueada' }, icono('candado'), `Termina «${anterior.titulo}»`);
+    default:
+      return el('span', { class: 'pendiente' }, 'En construcción');
+  }
+}
+
+function tarjetaFase(capitulo, estadoFase, visorAvance) {
+  const jugable = sePuedeJugar(estadoFase);
+  const textoJugar = esPractica(estadoFase) ? 'Practicar' : 'Jugar';
+  return el('li', { class: `fase fase-${estadoFase}` },
+    el('span', { class: 'fase-num' },
+      estadoFase === ESTADO_CAPITULO.BLOQUEADO ? icono('candado', { clase: 'icono-grande' }) : String(capitulo.numero).padStart(2, '0')),
+    el('div', { class: 'fase-cuerpo' },
+      el('h2', {}, capitulo.titulo),
+      el('p', { class: 'fase-meta' }, capitulo.fase),
+      el('ul', { class: 'etiquetas' }, capitulo.temas.map((t) => el('li', {}, t))),
+    ),
+    el('div', { class: 'fase-estado' },
+      estadoVisualFase(capitulo, estadoFase),
+      el('div', { class: 'acciones' },
+        el('button', { type: 'button', class: 'btn btn-sec', onclick: () => visorAvance.mostrarFase(capitulo.numero) }, 'Ver en 3D'),
+        jugable ? el('button', { type: 'button', class: 'btn btn-pri', onclick: () => abrirCapitulo(capitulo) }, textoJugar) : null,
+      ),
+    ),
+  );
+}
+
+function tarjetaVictoria() {
+  return el('div', { class: 'victoria' },
+    el('h2', {}, '¡Represa inaugurada!'),
+    el('p', {}, `San Rafael del Río tiene energía. Reputación final: ${estado.reputacion.toLocaleString('es-CO')}. Fondo restante: ${millones(estado.fondo)}.`));
+}
+
+function mapa() {
+  limpiarEscenas();
+  const completados = CAPITULOS.filter((c) => estado.capitulos[c.id]).length;
+  const victoria = completados === CAPITULOS.length && !estado.enQuiebra;
+  const avance = etapaDeAvance(estado.capitulos);
+  const visorAvance = crearVisorAvance(avance);
 
   app.replaceChildren(
     el('section', { class: 'mapa' },
-      el('header', { class: 'mapa-cab' },
-        el('h1', {}, 'Mapa de la obra'),
-        el('p', {}, `${completados} de ${CAPITULOS.length} fases completadas.`),
-      ),
-      el('section', { class: 'avance', 'aria-label': 'Avance de la obra en 3D' },
-        visor,
-        el('div', { class: 'avance-leyenda' },
-          etiquetaVista,
-          leyendaTitulo,
-          leyendaTexto,
-          el('div', { class: 'chips-etapa', role: 'group', 'aria-label': 'Ver la obra en cada fase' }, chips),
-          avance < ETAPA_FINAL
-            ? el('button', { type: 'button', class: 'btn btn-texto', onclick: () => verEtapa(avance) }, 'Volver a mi avance')
-            : null,
-        ),
-      ),
-      victoria ? el('div', { class: 'victoria' },
-        el('h2', {}, '¡Represa inaugurada!'),
-        el('p', {}, `San Rafael del Río tiene energía. Reputación final: ${estado.reputacion.toLocaleString('es-CO')}. Fondo restante: ${millones(estado.fondo)}.`)) : null,
-      el('ol', { class: 'fases' },
-        CAPITULOS.map((c) => {
-          const hecho = estado.capitulos[c.id];
-          const disponible = Boolean(c.cargar);
-          return el('li', { class: `fase ${disponible ? 'fase-activa' : 'fase-bloqueada'} ${hecho ? 'fase-hecha' : ''}` },
-            el('span', { class: 'fase-num' }, String(c.numero).padStart(2, '0')),
-            el('div', { class: 'fase-cuerpo' },
-              el('h2', {}, c.titulo),
-              el('p', { class: 'fase-meta' }, c.fase),
-              el('ul', { class: 'etiquetas' }, c.temas.map((t) => el('li', {}, t))),
-            ),
-            el('div', { class: 'fase-estado' },
-              hecho ? el('span', { class: 'estrellas', 'aria-label': `${hecho.estrellas} de 3 estrellas` }, '★'.repeat(hecho.estrellas), el('span', { class: 'apagadas' }, '★'.repeat(3 - hecho.estrellas))) : null,
-              el('div', { class: 'acciones' },
-                el('button', {
-                  type: 'button',
-                  class: 'btn btn-sec',
-                  onclick: () => { verEtapa(c.numero, { construir: true }); visor.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
-                }, 'Ver en 3D'),
-                disponible
-                  ? el('button', { type: 'button', class: 'btn btn-pri', onclick: () => abrirCapitulo(c) }, hecho ? 'Repetir' : 'Jugar')
-                  : el('span', { class: 'pendiente' }, 'En construcción'),
-              ),
-            ),
-          );
-        }),
-      ),
+      cabeceraMapa(completados, avance),
+      leerDesbloqueoDev(almacen) ? avisoModoDesarrollo() : null,
+      visorAvance.nodo,
+      victoria ? tarjetaVictoria() : null,
+      el('ol', { class: 'fases' }, CAPITULOS.map((c, i) => tarjetaFase(c, estadoDeCapitulo(i), visorAvance))),
       el('div', { class: 'acciones' }, el('button', { type: 'button', class: 'btn btn-sec', onclick: portada }, 'Volver a la portada')),
     ),
   );
-  verEtapa(avance);
-  montarObra(visor, { etapa: avance, modo: 'visor' }).then((o) => { obra = o; });
+  visorAvance.iniciar();
   window.scrollTo({ top: 0 });
 }
 
 // ---------- Capítulos ----------
-async function abrirCapitulo(c) {
+function avisoPractica() {
+  return el('p', { class: 'aviso-practica', role: 'note' },
+    el('strong', {}, 'Modo práctica. '),
+    'Esta fase ya está construida: lo que hagas aquí no cobra del fondo, no suma reputación ni cambia tus estrellas.');
+}
+
+async function abrirCapitulo(capitulo) {
+  const estadoFase = estadoDeCapitulo(CAPITULOS.indexOf(capitulo));
+  if (!sePuedeJugar(estadoFase)) {
+    mapa();
+    return;
+  }
+  const practica = esPractica(estadoFase);
+  // En práctica el capítulo juega con un estado aparte, en memoria: la partida real no cambia.
+  const estadoDelCapitulo = practica ? crearEstado(null) : estado;
   limpiarEscenas();
   app.replaceChildren(el('p', { class: 'cargando' }, 'Cargando capítulo…'));
   try {
-    const modulo = await c.cargar();
-    const contenedor = el('div', {});
+    const { default: modulo } = await capitulo.cargar();
+    const panel = crearPanelObra(ctxBase, { etapa: capitulo.numero, misiones: modulo.misiones });
+    const columna = el('div', { class: 'columna-capitulo' });
     app.replaceChildren(
       el('nav', { class: 'migas' }, el('button', { type: 'button', class: 'btn btn-texto', onclick: mapa }, '← Mapa de la obra')),
-      contenedor,
+      ...(practica ? [avisoPractica()] : []), // replaceChildren, a diferencia de el(), escribiría «null»
+      el('div', { class: 'vista-capitulo' }, columna, panel.nodo),
     );
-    modulo.default.montar(contenedor, { ...ctxBase, alSalir: mapa });
+    modulo.montar(columna, { ...ctxBase, estado: estadoDelCapitulo, alSalir: mapa, completarMision: panel.completarMision });
+    panel.iniciar();
     window.scrollTo({ top: 0 });
   } catch (error) {
     console.error(error);
@@ -243,8 +312,10 @@ function mostrarQuiebra() {
   document.body.append(capa);
 }
 
+// ---------- Arranque ----------
 if (!window.katex || !window.math) {
   document.getElementById('aviso-librerias').hidden = false;
 }
-pintarHud();
+iniciarTema();
+iniciarHud(estado, { alQuebrar: mostrarQuiebra });
 portada();

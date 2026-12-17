@@ -24,6 +24,25 @@ export function verificarNumero(texto, esperado, { tolRel = 0.005, tolAbs = 1e-6
   return { ok, motivo: ok ? null : 'no-coincide', valor };
 }
 
+/**
+ * Como verificarNumero, pero también acepta expresiones constantes: 15*ln(10), 9*pi/4, sqrt(2).
+ * Si no es un número simple, se evalúa con el compilador sin variables.
+ */
+export function verificarValor(compilar, texto, esperado, opciones = {}) {
+  const directo = verificarNumero(texto, esperado, opciones);
+  if (directo.motivo !== 'formato' || String(texto ?? '').trim() === '') return directo;
+  let valor;
+  try {
+    valor = Number(compilar(String(texto).trim())({}));
+  } catch {
+    return { ok: false, motivo: 'formato', valor: NaN };
+  }
+  if (!Number.isFinite(valor)) return { ok: false, motivo: 'formato', valor };
+  const { tolRel = 0.005, tolAbs = 1e-6 } = opciones;
+  const ok = Math.abs(valor - esperado) <= Math.max(tolAbs, tolRel * Math.abs(esperado));
+  return { ok, motivo: ok ? null : 'no-coincide', valor };
+}
+
 /** Quita la constante de integración (+C, −C, C + …) sin afectar cos, sec, etc. */
 export function quitarConstante(expr) {
   return String(expr ?? '')
@@ -89,15 +108,26 @@ export function verificarAntiderivada(compilar, expr, f, { desde = 0.3, hasta = 
   return res;
 }
 
+const NUMERO_CON_COMA = /^\s*-?\d+,\d+\s*$/;
+
+/**
+ * Traduce la notación del jugador a la de math.js: ln → log, sen → sin, · y × → *, − → -,
+ * y la coma decimal de un número suelto (17,333 → 17.333). La coma dentro de funciones no se toca.
+ */
+export function normalizarExpresion(texto) {
+  const expr = String(texto ?? '');
+  if (NUMERO_CON_COMA.test(expr)) return expr.trim().replace(',', '.');
+  return expr
+    .replace(/(?<![A-Za-z_])ln\s*\(/g, 'log(')
+    .replace(/(?<![A-Za-z_])sen\s*\(/g, 'sin(')
+    .replace(/·|×/g, '*')
+    .replace(/−/g, '-');
+}
+
 /** Adaptador para math.js en el navegador: acepta "2x", "x^2", "ln(x)", "e^x", "sen(x)". */
 export function crearCompilador(math) {
   return (expr) => {
-    const normal = expr
-      .replace(/\bln\s*\(/g, 'log(')
-      .replace(/\bsen\s*\(/g, 'sin(')
-      .replace(/·|×/g, '*')
-      .replace(/−/g, '-');
-    const compilado = math.compile(normal);
+    const compilado = math.compile(normalizarExpresion(expr));
     return (scope) => compilado.evaluate({ ...scope });
   };
 }

@@ -1,10 +1,10 @@
-// Avance de la obra por fase: qué piezas de la mini hidroeléctrica existen en cada etapa.
+// Avance de la obra: qué piezas de la mini hidroeléctrica existen en cada etapa y en cada misión.
 // Módulo puro (sin Three.js): la escena 3D solo lee estas reglas.
 
 export const ETAPAS = [
   { n: 0, titulo: 'Terreno virgen', construye: 'El valle del río antes de la obra.' },
-  { n: 1, capitulo: 'cap1', titulo: 'Lote medido', construye: 'Estacas topográficas, lindero del lote y vuelo del dron.' },
-  { n: 2, capitulo: 'cap2', titulo: 'Campamento de obra', construye: 'Taller, contenedores, materiales y grúa torre.' },
+  { n: 1, capitulo: 'cap1', titulo: 'Lote medido', construye: 'Vuelo del dron, estacas topográficas y lindero del lote.' },
+  { n: 2, capitulo: 'cap2', titulo: 'Campamento de obra', construye: 'Materiales, grúa torre, contenedores y taller.' },
   { n: 3, capitulo: 'cap3', titulo: 'Cimientos', construye: 'Excavación y cimentación del muro sobre el cauce.' },
   { n: 4, capitulo: 'cap4', titulo: 'Embalse y línea eléctrica', construye: 'El muro sube, el embalse empieza a llenarse y se tienden las torres y el cable hacia el pueblo.' },
   { n: 5, capitulo: 'cap5', titulo: 'Tanque y casa de máquinas', construye: 'Tanque de carga, tubería de presión y casa de máquinas con las turbinas.' },
@@ -13,34 +13,71 @@ export const ETAPAS = [
 
 export const ETAPA_FINAL = ETAPAS.length - 1;
 
-/** Pieza → [etapa en que aparece, etapa en que se retira (exclusiva)]. */
+/** Cuándo se retira una pieza en la etapa `hasta`: apenas empieza o cuando se completa. */
+const SALIDA = Object.freeze({ AL_EMPEZAR: 'al-empezar', AL_COMPLETAR: 'al-completar' });
+const PERMANENTE = Infinity;
+
+/**
+ * Pieza → etapa en que aparece (`desde`) y etapa en que se retira (`hasta`, exclusiva).
+ * Dentro de una etapa, el orden de las claves es el orden en que las misiones las revelan.
+ */
 const PIEZAS = {
-  estacas: [1, 4],
-  lindero: [1, 3],
-  dron: [1, 3],
-  campamento: [2, 6],
-  grua: [2, 6],
-  cimientos: [3, Infinity],
-  muro: [3, Infinity],
-  torres: [4, Infinity],
-  cable: [4, Infinity],
-  tanque: [5, Infinity],
-  tuberia: [5, Infinity],
-  casaMaquinas: [5, Infinity],
-  compuertas: [6, Infinity],
-  vertedero: [6, Infinity],
-  lucesPueblo: [6, Infinity],
+  dron: { desde: 1, hasta: 2, salida: SALIDA.AL_EMPEZAR }, // termina su vuelo con el lote medido
+  estacas: { desde: 1, hasta: 4 },
+  lindero: { desde: 1, hasta: 3 },
+  materiales: { desde: 2, hasta: 6 },
+  grua: { desde: 2, hasta: 6 }, // se desmonta al inaugurar, después de levantar el muro
+  contenedores: { desde: 2, hasta: 6 },
+  taller: { desde: 2, hasta: 6 },
+  cimientos: { desde: 3, hasta: PERMANENTE },
+  muro: { desde: 3, hasta: PERMANENTE },
+  torres: { desde: 4, hasta: PERMANENTE },
+  cable: { desde: 4, hasta: PERMANENTE },
+  tanque: { desde: 5, hasta: PERMANENTE },
+  tuberia: { desde: 5, hasta: PERMANENTE },
+  casaMaquinas: { desde: 5, hasta: PERMANENTE },
+  compuertas: { desde: 6, hasta: PERMANENTE },
+  vertedero: { desde: 6, hasta: PERMANENTE },
+  lucesPueblo: { desde: 6, hasta: PERMANENTE },
+};
+
+const seRetiraAlEmpezar = (nombre, etapa) => {
+  const { hasta, salida = SALIDA.AL_COMPLETAR } = PIEZAS[nombre];
+  return hasta === etapa && salida === SALIDA.AL_EMPEZAR;
+};
+
+/** Texto que ve el jugador cuando una misión hace aparecer la pieza. */
+export const DESCRIPCION_PIEZA = {
+  estacas: 'Estacas topográficas clavadas en el lote',
+  lindero: 'Lindero del lote trazado con las franjas de Riemann',
+  dron: 'Dron de topografía sobrevolando el valle',
+  materiales: 'Llegaron las pilas de arena y grava para el concreto',
+  grua: 'Grúa torre instalada y certificada',
+  contenedores: 'Contenedores de bodega en su lugar',
+  taller: 'Taller de herramientas montado',
+  cimientos: 'Cimientos del muro sobre el cauce',
+  muro: 'El muro empieza a levantarse',
+  torres: 'Torres de la línea eléctrica en pie',
+  cable: 'Cable tendido hacia el pueblo',
+  tanque: 'Tanque de carga construido',
+  tuberia: 'Tubería de presión instalada',
+  casaMaquinas: 'Casa de máquinas con sus turbinas',
+  compuertas: 'Compuertas del muro instaladas',
+  vertedero: 'Vertedero de excesos listo',
+  lucesPueblo: '¡El pueblo se ilumina!',
 };
 
 const ALTURA_MURO = [0, 0, 0, 3, 10, 12, 18]; // metros
 const NIVEL_EMBALSE = [-1, -1, -1, -1, 6, 9, 15]; // −1 = solo el cauce del río
 
 const acotar = (n) => Math.max(0, Math.min(ETAPA_FINAL, Math.trunc(Number(n) || 0)));
+const acotarFraccion = (f) => Math.max(0, Math.min(1, Number(f) || 0));
+const interpolar = (desde, hasta, f) => desde + (hasta - desde) * f;
 
 export function partesVisibles(etapa) {
   const n = acotar(etapa);
   return Object.entries(PIEZAS)
-    .filter(([, [desde, hasta]]) => n >= desde && n < hasta)
+    .filter(([, { desde, hasta }]) => n >= desde && n < hasta)
     .map(([nombre]) => nombre);
 }
 
@@ -53,6 +90,41 @@ export function partesNuevas(etapa) {
 
 export const alturaMuro = (etapa) => ALTURA_MURO[acotar(etapa)];
 export const nivelEmbalse = (etapa) => NIVEL_EMBALSE[acotar(etapa)];
+
+/**
+ * Cómo se ve la obra en `etapa` cuando se ha resuelto `fraccion` (0 a 1) de sus misiones.
+ * Las piezas nuevas aparecen en orden; el muro y el agua suben en proporción.
+ * Lo que se retira en la etapa sigue en pie hasta completarla, salvo lo que se va al empezarla.
+ */
+export function estadoObra(etapa, fraccion = 1) {
+  const n = acotar(etapa);
+  const f = acotarFraccion(fraccion);
+  const completa = f === 1 || n === 0;
+  if (completa) {
+    return { partes: partesVisibles(n), muro: alturaMuro(n), agua: nivelEmbalse(n), inaugurada: n === ETAPA_FINAL };
+  }
+  const nuevas = partesNuevas(n);
+  const reveladas = nuevas.slice(0, Math.ceil(f * nuevas.length));
+  const siguenEnPie = partesVisibles(n - 1).filter((p) => !seRetiraAlEmpezar(p, n));
+  return {
+    partes: [...siguenEnPie, ...reveladas],
+    muro: interpolar(alturaMuro(n - 1), alturaMuro(n), f),
+    agua: interpolar(nivelEmbalse(n - 1), nivelEmbalse(n), f),
+    inaugurada: false,
+  };
+}
+
+/** Piezas que aparecen al pasar de `fraccionAntes` a `fraccionDespues` de las misiones de la etapa. */
+export function piezasReveladas(etapa, fraccionAntes, fraccionDespues) {
+  const antes = new Set(estadoObra(etapa, fraccionAntes).partes);
+  return estadoObra(etapa, fraccionDespues).partes.filter((p) => !antes.has(p));
+}
+
+/** Avance global de la obra en porcentaje (cada etapa pesa lo mismo). */
+export function porcentajeObra(etapa, fraccion = 1) {
+  const fasesCompletas = acotar(etapa) - 1 + acotarFraccion(fraccion);
+  return Math.max(0, (fasesCompletas * 100) / ETAPA_FINAL);
+}
 
 /** Etapa alcanzada: fases completadas en orden desde la 1, sin saltos. */
 export function etapaDeAvance(capitulosCompletados = {}) {

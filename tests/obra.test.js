@@ -8,6 +8,10 @@ import {
   alturaMuro,
   nivelEmbalse,
   etapaDeAvance,
+  estadoObra,
+  piezasReveladas,
+  porcentajeObra,
+  DESCRIPCION_PIEZA,
 } from '../js/core/obra.js';
 
 test('hay una etapa por fase más el terreno virgen (0 a 6)', () => {
@@ -59,4 +63,71 @@ test('valores fuera de rango se acotan entre 0 y la etapa final', () => {
   assert.deepEqual(partesVisibles(-3), []);
   assert.deepEqual(partesVisibles(99), partesVisibles(ETAPA_FINAL));
   assert.equal(alturaMuro(99), alturaMuro(ETAPA_FINAL));
+});
+
+test('estadoObra con la fase completa coincide con las reglas de la etapa', () => {
+  for (let n = 0; n <= ETAPA_FINAL; n += 1) {
+    const obra = estadoObra(n, 1);
+    assert.deepEqual(obra.partes, partesVisibles(n));
+    assert.equal(obra.muro, alturaMuro(n));
+    assert.equal(obra.agua, nivelEmbalse(n));
+    assert.equal(obra.inaugurada, n === ETAPA_FINAL);
+  }
+});
+
+test('sin misiones resueltas la obra se ve como en la etapa anterior, sin lo que se retira al empezar', () => {
+  assert.deepEqual(estadoObra(2, 0).partes, partesVisibles(1).filter((p) => p !== 'dron'));
+  assert.deepEqual(estadoObra(3, 0).partes, partesVisibles(2));
+  assert.equal(estadoObra(4, 0).muro, alturaMuro(3));
+  assert.deepEqual(estadoObra(0, 0).partes, []);
+});
+
+test('cada misión del taller revela una pieza nueva del campamento, en orden', () => {
+  assert.deepEqual(partesNuevas(2), ['materiales', 'grua', 'contenedores', 'taller']);
+  assert.deepEqual(piezasReveladas(2, 0, 1 / 4), ['materiales']);
+  assert.deepEqual(piezasReveladas(2, 1 / 4, 2 / 4), ['grua']);
+  assert.deepEqual(piezasReveladas(2, 2 / 4, 3 / 4), ['contenedores']);
+  assert.deepEqual(piezasReveladas(2, 3 / 4, 1), ['taller']);
+});
+
+test('la topografía revela el dron (vuelo de reconocimiento), las estacas y el lindero, una por misión', () => {
+  assert.deepEqual(piezasReveladas(1, 0, 1 / 3), ['dron']);
+  assert.deepEqual(piezasReveladas(1, 1 / 3, 2 / 3), ['estacas']);
+  assert.deepEqual(piezasReveladas(1, 2 / 3, 1), ['lindero']);
+});
+
+test('el dron cumple su misión con el lote medido: ya no vuela al empezar el capítulo 2', () => {
+  assert.ok(estadoObra(1, 1).partes.includes('dron'), 'vuela mientras se mide el lote');
+  assert.ok(!estadoObra(2, 0).partes.includes('dron'), 'no vuela al empezar el taller');
+  assert.ok(!estadoObra(2, 0.5).partes.includes('dron'));
+  assert.ok(estadoObra(2, 0).partes.includes('estacas'), 'las estacas y el lindero se quedan');
+  assert.ok(estadoObra(2, 0).partes.includes('lindero'));
+});
+
+test('la primera misión siempre revela algo aunque haya más misiones que piezas', () => {
+  assert.ok(piezasReveladas(3, 0, 1 / 5).length > 0);
+});
+
+test('el muro y el embalse suben en proporción a las misiones resueltas', () => {
+  assert.equal(estadoObra(4, 0.5).muro, (alturaMuro(3) + alturaMuro(4)) / 2);
+  assert.equal(estadoObra(4, 0.5).agua, (nivelEmbalse(3) + nivelEmbalse(4)) / 2);
+  assert.equal(estadoObra(6, 0.5).inaugurada, false);
+});
+
+test('las piezas que se retiran en una fase siguen en pie hasta completarla', () => {
+  assert.ok(estadoObra(6, 0.9).partes.includes('grua'));
+  assert.ok(!estadoObra(6, 1).partes.includes('grua'));
+});
+
+test('porcentajeObra va de 0 a 100 según fases y misiones', () => {
+  assert.equal(porcentajeObra(0, 1), 0);
+  assert.equal(porcentajeObra(ETAPA_FINAL, 1), 100);
+  assert.equal(porcentajeObra(3, 0), 200 / 6);
+  assert.equal(porcentajeObra(1, 0.5), 50 / 6);
+});
+
+test('cada pieza tiene una descripción para mostrar al jugador', () => {
+  for (let n = 1; n <= ETAPA_FINAL; n += 1) {
+    for (const pieza of partesNuevas(n)) assert.ok(DESCRIPCION_PIEZA[pieza], pieza);
+  }
 });

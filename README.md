@@ -2,15 +2,28 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** prototipo v0.1. El capítulo 1 es jugable; los capítulos 2 a 6 aparecen en el mapa como "En construcción".
+**Estado:** prototipo v0.3. Los capítulos 1 y 2 son jugables; los capítulos 3 a 6 aparecen en el mapa como "En construcción". Cada capítulo se desbloquea al terminar el anterior.
 
 ## Cómo jugarlo
 
-- **El profesor y los jugadores:** abren el enlace de GitHub Pages en cualquier navegador (computador o celular). No hay que instalar nada ni crear cuenta. El progreso se guarda en el navegador de cada jugador.
+- **El profesor y los jugadores:** abren el enlace de GitHub Pages en cualquier navegador (computador o celular). No hay que instalar nada ni crear cuenta. El progreso se guarda en el navegador de cada jugador, pregunta por pregunta: si sale al mapa o recarga a mitad de un capítulo, lo retoma donde quedó, sin volver a cobrar ni a sumar lo ya resuelto (`capituloEnCurso` en `js/core/estado.js`).
 - **El equipo, en local:** el juego usa módulos de JavaScript, así que **no funciona con doble clic** sobre `index.html`. Hay que servirlo:
+  - Recomendado: en una terminal dentro de `juego/`, `npm start` y abrir <http://localhost:8080> (otro puerto: `PORT=3000 npm start`). Usa `scripts/servidor.mjs`, que no deja que el navegador guarde copias viejas de los archivos, así cada recarga trae el código recién editado.
   - VS Code: extensión *Live Server* → clic derecho en `index.html` → *Open with Live Server*.
-  - O en una terminal dentro de `juego/`: `python -m http.server 8080` y abrir <http://localhost:8080>.
+  - Evita `python -m http.server`: el navegador guarda copias de los módulos y, después de editar, puede mezclar archivos viejos con nuevos (error del tipo *"does not provide an export named …"*). Si te pasa, recarga con **Ctrl + Shift + R**.
 - Las librerías (KaTeX, math.js y Three.js) y las fuentes se cargan desde CDN, así que se necesita internet.
+- **Modo claro u oscuro:** el botón de sol/luna del HUD lo cambia y el juego lo recuerda. Si el jugador nunca lo ha tocado, se usa el modo del sistema operativo.
+
+### Desbloquear todos los capítulos (solo para el equipo de desarrollo)
+
+Un capítulo se juega solo si el anterior está terminado (aparece con candado). Para probar sin jugar todo desde el principio, en la consola del navegador (F12 → *Console*):
+
+```js
+localStorage.setItem('represa.dev.desbloquear', '1'); location.reload();   // activar
+localStorage.removeItem('represa.dev.desbloquear'); location.reload();     // desactivar
+```
+
+El mapa muestra un aviso amarillo mientras esté activo. No hay botón en el juego a propósito: es **temporal** y se debe borrar (`CLAVE_DESBLOQUEO_DEV` en `js/core/progreso.js`) cuando el juego esté terminado.
 
 ## La obra en 3D
 
@@ -18,9 +31,9 @@ La mini hidroeléctrica se construye en 3D (Three.js, estilo low-poly) a medida 
 
 | Etapa | Fase | Qué aparece |
 |---|---|---|
-| 0 | — | Valle del río, bosque y pueblo |
+| 0 | - | Valle del río, bosque y pueblo |
 | 1 | Topografía | Estacas, lindero del lote con franjas de Riemann y el dron |
-| 2 | Taller | Campamento, contenedores, materiales y grúa torre |
+| 2 | Taller | Materiales, grúa torre, contenedores y taller |
 | 3 | Planos | Cimientos del muro sobre el cauce |
 | 4 | Embalse y cableado | Muro a media altura, embalse llenándose, torres y cable (catenaria) |
 | 5 | Tanques y turbinas | Tanque de carga, tubería de presión y casa de máquinas |
@@ -28,9 +41,9 @@ La mini hidroeléctrica se construye en 3D (Three.js, estilo low-poly) a medida 
 
 - **Portada:** la represa terminada de fondo, con la cámara girando despacio.
 - **Mapa de la obra:** un visor girable con el avance real del jugador. Los botones "Fase N" y "Ver en 3D" muestran cómo se construye cada fase.
-- **Final de cada capítulo:** las piezas nuevas emergen del terreno ("La obra avanza").
+- **Obra en vivo (dentro de cada capítulo):** un panel con el visor 3D y la lista de misiones. **Cada misión resuelta hace emerger una parte de la fase** (por ejemplo, en el capítulo 2: materiales → grúa → contenedores → taller), sube el porcentaje de la obra y muestra un aviso. En el computador el panel queda fijo a la derecha; en el celular es una barra compacta con el botón "Ver obra 3D".
 
-Las reglas de qué existe en cada etapa están en `js/core/obra.js` (probadas) y el dibujo en `js/ui/obra3d.js`. Si el navegador no tiene WebGL, el juego funciona igual y solo muestra un aviso en lugar del visor. Con la preferencia de movimiento reducido del sistema, la cámara no gira y las piezas aparecen sin animación.
+Las reglas de qué existe en cada etapa y en cada misión (`estadoObra(etapa, fraccion)`) están en `js/core/obra.js` (probadas) y el dibujo en `js/ui/obra3d.js`. Si el navegador no tiene WebGL, el juego funciona igual y solo muestra un aviso en lugar del visor. Con la preferencia de movimiento reducido del sistema, la cámara no gira y las piezas aparecen sin animación.
 
 ## Pruebas
 
@@ -41,31 +54,42 @@ cd juego
 npm test
 ```
 
-Cubren las sumas de Riemann, la validación de respuestas (números, expresiones y antiderivadas), el fondo/reputación/guardado, las reglas de liquidación del capítulo 1 y las etapas de construcción de la obra en 3D.
+Cubren las sumas de Riemann, la validación de respuestas (números, expresiones constantes y antiderivadas), el fondo/reputación/guardado, las reglas de liquidación de los capítulos 1 y 2, el desbloqueo de capítulos y la construcción de la obra por etapa y por misión.
 
 ## Estructura
 
 ```
 juego/
-├── index.html                  HUD (fondo y reputación) + contenedor del juego
-├── css/estilos.css             Tema visual "plano de topografía" (claro y oscuro)
+├── index.html                  HUD (fondo, reputación y botón de tema) + contenedor del juego
+├── css/estilos.css             Tema visual "río y curvas de nivel" (claro y oscuro) y animaciones
 ├── js/
 │   ├── main.js                 Portada, mapa de la obra, carga de capítulos, fin de partida
 │   ├── core/                   Lógica pura, sin DOM (probada con npm test)
 │   │   ├── riemann.js          Δx, puntos de muestra, rectángulos, suma de Riemann
 │   │   ├── respuestas.js       Validación de números, expresiones y antiderivadas
 │   │   ├── estado.js           Fondo de contingencia, reputación, estrellas, guardado
-│   │   └── obra.js             Qué piezas de la represa existen en cada etapa (0 a 6)
+│   │   ├── progreso.js         Qué capítulos se pueden jugar (candados y bandera de desarrollo)
+│   │   └── obra.js             Qué piezas de la represa existen en cada etapa y misión
 │   ├── ui/
 │   │   ├── dom.js              el(), tex() con KaTeX, formato de dinero
 │   │   ├── grafica.js          Gráfica SVG: curvas, regiones y rectángulos
+│   │   ├── hud.js              HUD con cifras flotantes de gastos y reputación
+│   │   ├── tema.js             Modo claro / oscuro (elección guardada o la del sistema)
+│   │   ├── panelObra.js        Panel "Obra en vivo": visor 3D, misiones y porcentaje
+│   │   ├── aviso.js            Avisos flotantes al completar misiones
+│   │   ├── iconos.js           Íconos SVG (candado, chulo, herramienta)
+│   │   ├── mision.js           Piezas comunes: encabezados, reglas, estrellas, preguntas encadenadas, sello de fase
 │   │   ├── obra3d.js           Escena 3D de la represa (Three.js)
 │   │   └── pregunta.js         Motor de preguntas: intentos, pistas, cobros y reputación
 │   └── capitulos/
 │       ├── index.js            Registro de los 6 capítulos
-│       └── cap1-topografia/
-│           ├── logica.js       Terreno, área exacta y reglas de liquidación
-│           └── capitulo.js     Misiones 1-3 y la liquidación
+│       ├── cap1-topografia/
+│       │   ├── logica.js       Terreno, área exacta y reglas de liquidación
+│       │   └── capitulo.js     Misiones 1-3 y la liquidación
+│       └── cap2-taller/
+│           ├── logica.js       Plantas de concreto, contrato e integrales de referencia
+│           └── capitulo.js     Misiones 1-4, la decisión del contrato y la interventoría
+├── scripts/servidor.mjs        Servidor local sin caché para desarrollo (npm start)
 └── tests/                      Pruebas con node:test
 ```
 
@@ -80,6 +104,7 @@ juego/
 | Reputación (puntaje) | +100 si aciertas al primer intento, +50 con reintentos, más los bonos de cada capítulo. |
 | Estrellas por capítulo | 3★ con pérdidas ≤ $8 M, 2★ con ≤ $18 M, 1★ por encima. |
 | Victoria | Completar las 6 fases con fondo > 0. El ranking se ordena por reputación. |
+| Practicar | Una fase terminada se puede volver a jugar como práctica: no cobra del fondo, no suma reputación ni cambia las estrellas (la obra ya está hecha). |
 
 Las constantes están en `js/ui/pregunta.js` (costos de error y de pista) y en `js/core/estado.js` (fondo inicial y estrellas).
 
@@ -90,20 +115,28 @@ Las constantes están en `js/ui/pregunta.js` (costos de error y de pista) y en `
 3. **La escritura oficial:** antiderivada de f(x) = −x³/4 + x² + x + 1 (acepta cualquier forma equivalente, con o sin +C) y área exacta por TFC = 52/3 ≈ 17,333 ha.
 4. **Liquidación:** compara lo declarado con el área exacta, cobra la diferencia y muestra cuál era la decisión óptima. Sirve como evidencia para el "Análisis de resultados".
 
+### Capítulo 2: Taller de herramientas (Temas 2, 3 y 4)
+
+1. **El concreto del campamento (sustitución):** dos plantas entregan concreto con caudales distintos durante un turno de 3 h. El jugador escoge la sustitución, calcula los volúmenes por turno (Los Andes: 61/3 ≈ 20,333 m³; El Río: 15 ln 10 ≈ 34,539 m³) y **decide qué planta contratar** para 100 m³. Esta es la decisión apoyada en matemáticas: Los Andes es más barata por turno ($5,5 M frente a $8,0 M), pero El Río sale más barata por metro cúbico ($0,232 M frente a $0,270 M). Escoger Los Andes cuesta $3,9 M de sobrecosto; escoger El Río da +150 de reputación.
+2. **La grúa torre (por partes):** escoger u y dv con ILATE para ∫x·e^(2x) dx, resolverla y resolver la integral cíclica ∫e^(−x)·sen x dx.
+3. **Vibradora y compuerta (trigonométricas):** ∫sen³x·cos²x dx, la sustitución x = 3 sen θ y el área del cuarto de círculo ∫₀³ √(9 − x²) dx = 9π/4.
+4. **La dosis de aditivo (fracciones parciales):** (5x + 7)/((x + 1)(x + 2)) = 2/(x + 1) + 3/(x + 2) y su integral 2 ln|x + 1| + 3 ln|x + 2|.
+5. **Interventoría:** cobra el sobrecosto del contrato, compara las plantas por metro cúbico y sella la fase completada (el campamento ya quedó construido en el panel de obra en vivo).
+
 ## Cómo agregar un capítulo
 
 1. Crea `js/capitulos/capN-nombre/` con:
    - `logica.js`: datos y cálculos puros (fáciles de probar en `tests/`).
-   - `capitulo.js`: `export default { montar(contenedor, ctx) { … } }`.
+   - `capitulo.js`: `export default { misiones: ['Título misión 1', …], montar(contenedor, ctx) { … } }`. La lista `misiones` arma el panel de obra en vivo.
 2. En `js/capitulos/index.js`, agrega `cargar: () => import('./capN-nombre/capitulo.js')` al capítulo.
-3. En `montar`, usa `crearPregunta(cfg, { ...ctx, capitulo: 'capN' }, alTerminar)` para cada pregunta. Al final llama a `ctx.estado.completarCapitulo('capN', { estrellas, perdidas, … })` y ofrece un botón que ejecute `ctx.alSalir()`.
+3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Al final llama a `ctx.estado.completarCapitulo('capN', { estrellas, perdidas, … })` y ofrece un botón que ejecute `ctx.alSalir()`.
+4. Cuando termine cada misión, llama a `ctx.completarMision(indice)` (0 para la primera): el panel construye la parte de la obra que le toca y avisa al jugador. Si la fase debe mostrar más piezas, agrégalas en `PIEZAS` de `js/core/obra.js` (en el orden en que aparecen) y dibújalas en `js/ui/obra3d.js`.
+5. En el cierre, usa `faseCompletada(N)` y `estrellasNodo(estrellas, { animar: true })`. `encabezadoMision` y `reglasGenerales` también están en `js/ui/mision.js` (ver el capítulo 2).
 
-4. En la liquidación, muestra la obra avanzando con un visor: `ctx.montarObra(nodo, { etapa: N - 1, modo: 'visor', acercar: true }).then((obra) => obra?.ponerEtapa(N, { animar: true }))`, y el texto de `ETAPAS[N]` de `js/core/obra.js` (ver el capítulo 1).
-
-`ctx` trae `estado`, `math` (math.js), `compilar` (para `verificarEquivalencia` y `verificarAntiderivada`), `montarObra` y `alSalir`.
+`ctx` trae `estado`, `math` (math.js), `compilar` (para `verificarEquivalencia` y `verificarAntiderivada`), `montarObra`, `completarMision` y `alSalir`.
 
 Tipos de pregunta:
-- `numero`: `verificarNumero(valor, esperado)`, con 0,5 % de tolerancia y fracciones permitidas.
+- `numero`: `verificarNumero(valor, esperado)`, con 0,5 % de tolerancia y fracciones permitidas, o `verificarValor(ctx.compilar, valor, esperado)`, que además acepta expresiones como `15*ln(10)` o `9*pi/4`.
 - `expresion`: `verificarEquivalencia(ctx.compilar, valor, referencia, puntos)` o `verificarAntiderivada(ctx.compilar, valor, f)`.
 - `opcion`: `opciones: [{ texto: 'LaTeX', correcta: true }, …]`.
 
@@ -113,13 +146,11 @@ Tipos de pregunta:
 2. *Settings → Pages → Build and deployment → Deploy from a branch → main / (root)*.
 3. En uno o dos minutos queda en `https://<usuario>.github.io/<repositorio>/`. Ese es el enlace que va en los Anexos del documento.
 
-## Reparto sugerido (4 integrantes)
+## Roles del equipo (4 integrantes)
 
-| Integrante | Capítulos | Temas |
+| Rol | Integrantes | Responsabilidad |
 |---|---|---|
-| A | 1 (hecho) y 2: Taller de herramientas | 1, 2, 3, 4 |
-| B | 3: Planos calibrados | 5 |
-| C | 4: Embalse y cableado, y 5: Tanques y turbinas | 6, 7 |
-| D | 6: Muro, compuertas y negocio | 8 |
+| Desarrollo | 2 | Todo el juego: capítulos, 3D, pruebas y publicación en GitHub Pages |
+| QA y documento | 2 | Probar cada capítulo con la guía de respuestas (`RESPUESTAS_QA.txt`, fuera del repositorio) y redactar el documento en normas APA 7 |
 
-Todos participan en el documento APA y en el video (3 a 5 minutos, con la cámara encendida).
+Todos participan en el video (3 a 5 minutos, con la cámara encendida).

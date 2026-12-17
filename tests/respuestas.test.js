@@ -66,3 +66,35 @@ test('verificarAntiderivada acepta cualquier forma equivalente y cualquier +C', 
   assert.equal(mal.motivo, 'no-coincide');
   assert.equal(verificarAntiderivada(compilar, '', f).motivo, 'formato');
 });
+
+test('verificarValor acepta números y expresiones constantes', async () => {
+  const { verificarValor } = await import('../js/core/respuestas.js');
+  const esperado = 15 * Math.log(10);
+  assert.equal(verificarValor(compilar, '15*log(10)', esperado).ok, true);
+  assert.equal(verificarValor(compilar, '34,54', esperado).ok, true);
+  assert.equal(verificarValor(compilar, '9*PI/4', (9 * Math.PI) / 4).ok, true);
+  assert.equal(verificarValor(compilar, '61/3', 61 / 3).ok, true);
+  const lejos = verificarValor(compilar, '10*log(10)', esperado);
+  assert.deepEqual([lejos.ok, lejos.motivo], [false, 'no-coincide']);
+  assert.equal(verificarValor(compilar, 'abc', esperado).motivo, 'formato');
+  assert.equal(verificarValor(compilar, '   ', esperado).motivo, 'formato');
+  assert.equal(verificarValor(compilar, '1/0', esperado).motivo, 'formato');
+});
+
+test('crearCompilador traduce ln y sen también pegados a un coeficiente', async () => {
+  const { crearCompilador } = await import('../js/core/respuestas.js');
+  const mathFalso = { compile: (s) => ({ evaluate: () => s }) };
+  const traducir = (e) => crearCompilador(mathFalso)(e)({});
+  assert.equal(traducir('2ln(x+1) + 3 ln (x+2)'), '2log(x+1) + 3 log(x+2)');
+  assert.equal(traducir('15ln(10)'), '15log(10)');
+  assert.equal(traducir('sen(x)·cos(x) − 1'), 'sin(x)*cos(x) - 1');
+  assert.equal(traducir('asen(x)'), 'asen(x)');
+});
+
+test('normalizarExpresion traduce la notación del jugador a la de math.js', async () => {
+  const { normalizarExpresion } = await import('../js/core/respuestas.js');
+  assert.equal(normalizarExpresion('2ln(x+1) + sen(x)'), '2log(x+1) + sin(x)');
+  assert.equal(normalizarExpresion('3·x − 1'), '3*x - 1');
+  assert.equal(normalizarExpresion('17,333'), '17.333', 'la coma decimal se lee como punto');
+  assert.equal(normalizarExpresion('15*ln(10)'), '15*log(10)');
+});

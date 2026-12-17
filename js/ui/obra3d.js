@@ -4,11 +4,13 @@
 // Uso:
 //   const obra = crearObra3D(contenedor, { etapa: 3, modo: 'visor' });   // 'visor' = girable con el mouse
 //   obra.ponerEtapa(4, { animar: true });                                // las piezas nuevas emergen
+//   obra.ponerAvance(2, 0.5, { animar: true });                          // fase 2 con la mitad de sus misiones
 //   obra.destruir();                                                     // libera WebGL al cambiar de pantalla
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { partesVisibles, alturaMuro, nivelEmbalse, ETAPA_FINAL } from '../core/obra.js';
+import { estadoObra, ETAPA_FINAL } from '../core/obra.js';
+import { EVENTO_TEMA, TEMA, temaActual } from './tema.js';
 
 const COLORES = {
   pasto: new THREE.Color('#6f9450'),
@@ -92,7 +94,7 @@ function crearArboles(rand) {
     const z = (rand() < 0.5 ? -1 : 1) * (9 + rand() * 105);
     const h = altura(x, z);
     if (Math.abs(x) < 30 && Math.abs(z) < 40) continue; // zona de la represa y casa de máquinas
-    if (x > 28 && x < 66 && Math.abs(z) < 30) continue; // pueblo
+    if (x > 26 && x < 80 && z > -18 && z < 34) continue; // pueblo
     if (x < 0 && h < 17) continue; // lo que inunda el embalse
     posiciones.push([x, h, z, 0.7 + rand() * 0.6]);
   }
@@ -111,32 +113,239 @@ function crearArboles(rand) {
   return g;
 }
 
-const CASAS = [
-  [36, 9], [42, 12], [48, 9], [54, 13], [40, 17], [50, 18], [58, 9], [45, -10], [52, -13], [60, -10],
+// ---------- Pueblo: San Rafael del Río ----------
+// Pueblo andino aguas abajo de la represa: calle principal junto al río, calles que suben por la
+// ladera, plaza con iglesia y kiosco, casas en hilera de fachada encalada y teja de barro, y un
+// barrio pequeño al otro lado del puente. Las luces (ventanas y faroles) se encienden al inaugurar.
+
+const ANCHO_CALLE = 3;
+const SOBRE_TERRENO = 0.25; // las superficies planas flotan un poco para no hundirse en el terreno
+const CIMIENTO = 3; // las casas en ladera se apoyan en un zócalo que entra en la tierra
+
+const CALLES = [
+  [[28, 9], [78, 9]], // calle principal, junto al río
+  [[32, 20], [74, 20]], // calle alta
+  [[40, 9], [40, 26]], // carreras que suben a la loma
+  [[60, 9], [60, 26]],
+  [[34, -9], [74, -9]], // barrio al otro lado del puente
 ];
+const PUENTE = { x: 48, desdeZ: -8, hastaZ: 8, ancho: 3.4 };
+const PLAZA = { x: 50, z: 14.75, ancho: 12, fondo: 6.5 };
+const IGLESIA = { x: 50, z: 26.5, ancho: 7, fondo: 11, alto: 7 };
+
+/** Hileras de casas: z de la hilera, tramos [x inicial, x final] y hacia dónde mira la fachada. */
+const HILERAS = [
+  { z: 12.4, tramos: [[29, 38.3], [61.7, 78]], mira: -1 },
+  { z: 16.6, tramos: [[29, 38.3], [61.7, 74]], mira: 1 },
+  { z: 24, tramos: [[29, 38.3], [41.7, 47], [53.8, 58.4], [61.7, 76]], mira: -1 },
+  { z: -13, tramos: [[35.5, 46.3], [49.7, 74]], mira: 1 },
+];
+const CASA = { frente: 4.4, fondo: 4.2, paso: 4.7, altoMin: 3, altoVariacion: 0.7 };
+const FAROLES = [
+  ...[31, 39, 47, 55, 63, 71].map((x) => [x, 7.2]),
+  [PLAZA.x - 6.4, PLAZA.z - 3.5], [PLAZA.x + 6.4, PLAZA.z - 3.5],
+  [PLAZA.x - 6.4, PLAZA.z + 3.5], [PLAZA.x + 6.4, PLAZA.z + 3.5],
+  ...[40, 56, 68].map((x) => [x, -7.2]),
+];
+
+const COLORES_PUEBLO = {
+  calle: '#8d8779',
+  plaza: '#7fa35a',
+  sendero: '#d8cfbd',
+  teja: ['#a5533b', '#b4633f', '#94472f'],
+  fachada: ['#f2efe6', '#f2efe6', '#f3e3b5', '#cfe3d4', '#f1d1c4', '#d7e4ee'],
+  zocalo: ['#2f6f8f', '#9b3d2e', '#3f6b3a', '#c48a1a'],
+  puerta: '#6b4a2f',
+  vidrio: '#3b4650',
+  poste: '#2e3a40',
+  luz: { color: COLORES.ventana, emissive: COLORES.ventana, emissiveIntensity: 1.4 },
+};
+
+const elegir = (lista, rand) => lista[Math.floor(rand() * lista.length)];
+
+/** Ajusta cada vértice de una superficie horizontal a la altura del terreno. */
+function pegarAlTerreno(geo) {
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) pos.setY(i, altura(pos.getX(i), pos.getZ(i)) + SOBRE_TERRENO);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Franja que sigue el terreno entre dos puntos (calles y senderos). */
+function crearFranja([x0, z0], [x1, z1], ancho, material) {
+  const largo = Math.hypot(x1 - x0, z1 - z0);
+  const geo = new THREE.PlaneGeometry(largo, ancho, Math.ceil(largo / 1.5), 2);
+  geo.rotateX(-Math.PI / 2);
+  geo.rotateY(-Math.atan2(z1 - z0, x1 - x0));
+  geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  return malla(pegarAlTerreno(geo), material, { sombra: false });
+}
+
+/** Techo a dos aguas: prisma triangular con la cumbrera a lo largo del eje x. */
+function geometriaTejado(frente, fondo, alto) {
+  const perfil = new THREE.Shape([new THREE.Vector2(-fondo / 2, 0), new THREE.Vector2(fondo / 2, 0), new THREE.Vector2(0, alto)]);
+  const geo = new THREE.ExtrudeGeometry(perfil, { depth: frente, bevelEnabled: false });
+  geo.translate(0, 0, -frente / 2);
+  geo.rotateY(Math.PI / 2);
+  return geo;
+}
+
+/** Ventanas y puerta en la fachada (z local positiva). Devuelve las posiciones locales de las ventanas. */
+function abrirFachada(casa, alto, materiales) {
+  const frente = CASA.fondo / 2 + 0.03;
+  const ventanas = [[-1.35, alto * 0.55], [1.35, alto * 0.55]];
+  for (const [x, y] of ventanas) {
+    const vidrio = malla(new THREE.BoxGeometry(0.9, 0.9, 0.06), materiales.vidrio, { sombra: false });
+    vidrio.position.set(x, y, frente);
+    casa.add(vidrio);
+  }
+  const puerta = malla(new THREE.BoxGeometry(0.95, 1.9, 0.06), materiales.puerta, { sombra: false });
+  puerta.position.set(0, 0.95, frente);
+  casa.add(puerta);
+  return ventanas.map(([x, y]) => new THREE.Vector3(x, y, frente + 0.04));
+}
+
+function crearCasa(x, z, mira, rand, materiales) {
+  const alto = CASA.altoMin + rand() * CASA.altoVariacion;
+  const casa = new THREE.Group();
+  casa.position.set(x, altura(x, z), z);
+  casa.rotation.y = mira > 0 ? 0 : Math.PI;
+  const cuerpo = malla(new THREE.BoxGeometry(CASA.frente, alto + CIMIENTO, CASA.fondo), mat(elegir(COLORES_PUEBLO.fachada, rand)));
+  cuerpo.position.y = (alto - CIMIENTO) / 2;
+  const zocalo = malla(new THREE.BoxGeometry(CASA.frente + 0.06, 0.7, CASA.fondo + 0.06), mat(elegir(COLORES_PUEBLO.zocalo, rand)), { sombra: false });
+  zocalo.position.y = 0.35;
+  const tejado = malla(materiales.geoTejado, mat(elegir(COLORES_PUEBLO.teja, rand)));
+  tejado.position.y = alto;
+  casa.add(cuerpo, zocalo, tejado);
+  const ventanas = abrirFachada(casa, alto, materiales);
+  casa.updateMatrix();
+  return { casa, ventanas: ventanas.map((v) => v.applyMatrix4(casa.matrix)), rotacion: casa.rotation.y };
+}
+
+function crearIglesia(materiales) {
+  const { x, z, ancho, fondo, alto } = IGLESIA;
+  const base = altura(x, z - fondo / 2);
+  const iglesia = new THREE.Group();
+  iglesia.position.set(x, base, z);
+  iglesia.rotation.y = Math.PI; // la fachada mira a la plaza
+  const blanco = mat('#f4f1ea');
+  const nave = malla(new THREE.BoxGeometry(ancho, alto + CIMIENTO * 2, fondo), blanco);
+  nave.position.y = (alto - CIMIENTO * 2) / 2;
+  const tejado = malla(geometriaTejado(fondo + 0.6, ancho + 0.8, 2.6), mat(COLORES_PUEBLO.teja[0]));
+  tejado.rotation.y = Math.PI / 2;
+  tejado.position.y = alto;
+  const torre = malla(new THREE.BoxGeometry(2.6, alto + 7 + CIMIENTO, 2.6), blanco);
+  torre.position.set(ancho / 2 - 1.3, (alto + 7 - CIMIENTO) / 2, fondo / 2 - 1.3);
+  const cupula = malla(new THREE.ConeGeometry(2.1, 3, 4), mat(COLORES_PUEBLO.teja[2]));
+  cupula.rotation.y = Math.PI / 4;
+  cupula.position.set(ancho / 2 - 1.3, alto + 7 + 1.5, fondo / 2 - 1.3);
+  const portal = malla(new THREE.BoxGeometry(1.8, 3, 0.1), materiales.puerta, { sombra: false });
+  portal.position.set(-0.8, 1.5, fondo / 2 + 0.05);
+  iglesia.add(nave, tejado, torre, cupula, portal);
+  return iglesia;
+}
+
+function crearPlaza() {
+  const { x, z, ancho, fondo } = PLAZA;
+  const plaza = new THREE.Group();
+  const prado = new THREE.PlaneGeometry(ancho, fondo, 12, 7);
+  prado.rotateX(-Math.PI / 2);
+  prado.translate(x, 0, z);
+  const materialSendero = mat(COLORES_PUEBLO.sendero, { polygonOffset: true, polygonOffsetFactor: -2 });
+  plaza.add(
+    malla(pegarAlTerreno(prado), mat(COLORES_PUEBLO.plaza, { polygonOffset: true, polygonOffsetFactor: -1 }), { sombra: false }),
+    crearFranja([x - ancho / 2, z], [x + ancho / 2, z], 1.2, materialSendero),
+    crearFranja([x, z - fondo / 2], [x, z + fondo / 2], 1.2, materialSendero),
+  );
+  const kiosco = new THREE.Group();
+  kiosco.position.set(x, altura(x, z) + SOBRE_TERRENO, z);
+  const piso = malla(new THREE.CylinderGeometry(1.7, 1.7, 0.4, 8), mat('#e9e4d8'));
+  piso.position.y = 0.2;
+  const techo = malla(new THREE.ConeGeometry(2, 1.3, 8), mat(COLORES_PUEBLO.teja[1]));
+  techo.position.y = 2.9;
+  for (let k = 0; k < 4; k += 1) {
+    const columna = malla(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 5), mat('#f4f1ea'));
+    columna.position.set(1.3 * Math.cos((k * Math.PI) / 2 + Math.PI / 4), 1.4, 1.3 * Math.sin((k * Math.PI) / 2 + Math.PI / 4));
+    kiosco.add(columna);
+  }
+  kiosco.add(piso, techo);
+  plaza.add(kiosco);
+  for (const [dx, dz] of [[-3.8, -1.8], [3.8, -1.8], [-3.8, 1.8], [3.8, 1.8]]) {
+    const [ax, az] = [x + dx, z + dz];
+    const arbol = new THREE.Group();
+    arbol.position.set(ax, altura(ax, az), az);
+    const tronco = malla(new THREE.CylinderGeometry(0.18, 0.24, 1.6, 5), mat('#6b4f33'));
+    tronco.position.y = 0.8;
+    const copa = malla(new THREE.IcosahedronGeometry(1.5, 0), mat('#4f7a3a'));
+    copa.position.y = 2.4;
+    arbol.add(tronco, copa);
+    plaza.add(arbol);
+  }
+  return plaza;
+}
+
+function crearPuente() {
+  const { x, desdeZ, hastaZ, ancho } = PUENTE;
+  const largo = hastaZ - desdeZ;
+  const y = Math.max(altura(x, desdeZ), altura(x, hastaZ)) + 0.5;
+  const puente = new THREE.Group();
+  const concreto = mat(COLORES.concreto);
+  const tablero = malla(new THREE.BoxGeometry(ancho, 0.5, largo), concreto);
+  tablero.position.set(x, y, 0);
+  puente.add(tablero);
+  for (const lado of [-1, 1]) {
+    const baranda = malla(new THREE.BoxGeometry(0.15, 0.8, largo), mat(COLORES.concretoOscuro));
+    baranda.position.set(x + lado * (ancho / 2 - 0.1), y + 0.6, 0);
+    const pila = malla(new THREE.BoxGeometry(ancho * 0.8, y + 2.5, 0.9), concreto);
+    pila.position.set(x, (y - 2.5) / 2, lado * 3.5);
+    puente.add(baranda, pila);
+  }
+  return puente;
+}
+
+/** Postes de alumbrado: el poste siempre está; la bombilla pertenece a las luces del pueblo. */
+function crearFaroles(luces) {
+  const postes = new THREE.Group();
+  const material = mat(COLORES_PUEBLO.poste);
+  const bombilla = new THREE.MeshStandardMaterial(COLORES_PUEBLO.luz);
+  for (const [x, z] of FAROLES) {
+    const y = altura(x, z);
+    const poste = malla(new THREE.CylinderGeometry(0.1, 0.13, 3.2, 5), material);
+    poste.position.set(x, y + 1.6, z);
+    postes.add(poste);
+    const luz = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), bombilla);
+    luz.position.set(x, y + 3.35, z);
+    luces.add(luz);
+  }
+  return postes;
+}
 
 function crearPueblo(rand) {
   const pueblo = new THREE.Group();
   const ventanas = new THREE.Group();
-  const paredes = ['#e8e2d4', '#d9c7a7', '#c8d7d9', '#e3d0c2'];
-  for (const [x, z] of CASAS) {
-    const y = altura(x, z);
-    const casa = new THREE.Group();
-    casa.position.set(x, y, z);
-    casa.rotation.y = (rand() - 0.5) * 0.6;
-    const cuerpo = malla(new THREE.BoxGeometry(4, 3, 5), mat(paredes[Math.floor(rand() * paredes.length)]));
-    cuerpo.position.y = 1.5;
-    const techo = malla(new THREE.ConeGeometry(3.7, 2.2, 4), mat('#a5533b'));
-    techo.position.y = 4.1;
-    techo.rotation.y = Math.PI / 4;
-    casa.add(cuerpo, techo);
-    pueblo.add(casa);
-    for (const dz of [-1.2, 1.2]) {
-      const v = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: COLORES.ventana, emissive: COLORES.ventana, emissiveIntensity: 1.4 }));
-      const r = casa.rotation.y;
-      v.position.set(x + 2.05 * Math.cos(r) + dz * Math.sin(r), y + 1.7, z - 2.05 * Math.sin(r) + dz * Math.cos(r));
-      v.rotation.y = casa.rotation.y;
-      ventanas.add(v);
+  const materiales = {
+    vidrio: mat(COLORES_PUEBLO.vidrio),
+    puerta: mat(COLORES_PUEBLO.puerta),
+    geoTejado: geometriaTejado(CASA.frente + 0.5, CASA.fondo + 0.7, 1.5),
+  };
+  const materialCalle = mat(COLORES_PUEBLO.calle, { polygonOffset: true, polygonOffsetFactor: -1 });
+  const materialLuz = new THREE.MeshStandardMaterial(COLORES_PUEBLO.luz);
+
+  CALLES.forEach(([desde, hasta]) => pueblo.add(crearFranja(desde, hasta, ANCHO_CALLE, materialCalle)));
+  pueblo.add(crearPlaza(), crearIglesia(materiales), crearPuente(), crearFaroles(ventanas));
+
+  for (const { z, tramos, mira } of HILERAS) {
+    for (const [desde, hasta] of tramos) {
+      for (let x = desde + CASA.frente / 2; x + CASA.frente / 2 <= hasta; x += CASA.paso) {
+        const { casa, ventanas: posiciones, rotacion } = crearCasa(x, z, mira, rand, materiales);
+        pueblo.add(casa);
+        for (const posicion of posiciones) {
+          const luz = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.04), materialLuz);
+          luz.position.copy(posicion);
+          luz.rotation.y = rotacion;
+          ventanas.add(luz);
+        }
+      }
     }
   }
   return { pueblo, ventanas };
@@ -215,7 +424,7 @@ function crearDron() {
   return g;
 }
 
-function crearCampamento() {
+function crearContenedores() {
   const g = new THREE.Group();
   const contenedores = [[17, -14, 0.1, '#c4562c'], [17, -19, 0.1, '#2f6f8f'], [24, -16, 1.4, COLORES.marca]];
   for (const [x, z, rot, color] of contenedores) {
@@ -224,11 +433,36 @@ function crearCampamento() {
     c.rotation.y = rot;
     g.add(c);
   }
+  return g;
+}
+
+/** Pilas de arena y grava para el concreto del campamento. */
+function crearMateriales() {
+  const g = new THREE.Group();
   for (const [x, z, color] of [[25, -10, '#8a7a62'], [28, -13, '#a4a49c'], [21, -8, '#8a7a62']]) {
     const pila = malla(new THREE.ConeGeometry(2.2, 2, 7), mat(color));
     pila.position.set(x, altura(x, z) + 1, z);
     g.add(pila);
   }
+  return g;
+}
+
+/** Galpón del taller de herramientas: muros claros y techo metálico a dos aguas. */
+function crearTaller() {
+  const g = new THREE.Group();
+  const x = 27;
+  const z = -24;
+  const base = altura(x, z);
+  const cuerpo = malla(new THREE.BoxGeometry(9, 4, 6), mat('#ded8c9'));
+  cuerpo.position.set(x, base + 2, z);
+  const techo = malla(new THREE.CylinderGeometry(0.01, 4.6, 2.2, 4, 1), mat('#6b7f8c'));
+  techo.scale.set(1.45, 1, 1);
+  techo.rotation.y = Math.PI / 4;
+  techo.position.set(x, base + 5.1, z);
+  const porton = malla(new THREE.BoxGeometry(3, 2.8, 0.2), mat(COLORES.concretoOscuro));
+  porton.position.set(x, base + 1.4, z + 3.05);
+  g.add(cuerpo, techo, porton);
+  g.rotation.y = 0.1;
   return g;
 }
 
@@ -374,7 +608,7 @@ function crearCasaMaquinas() {
   return g;
 }
 
-const TORRES = [[31, 22], [43, 27], [55, 27], [65, 18]];
+const TORRES = [[30, 29], [42, 33], [55, 33], [70, 29]];
 
 function cimaTorre([x, z]) {
   return new THREE.Vector3(x, altura(x, z) + 13, z);
@@ -422,13 +656,17 @@ function crearCable() {
 }
 
 // ---------- Escena ----------
-export function crearObra3D(contenedor, { etapa = 0, modo = 'visor', acercar = false } = {}) {
+// Las piezas nuevas suben desde debajo del terreno, una tras otra.
+const PROFUNDIDAD_EMERGER = 30; // metros bajo su posición final
+const DURACION_EMERGER_S = 1.6;
+const ESCALONADO_EMERGER_S = 0.35; // retardo entre una pieza y la siguiente
+
+/** Vista aérea desde aguas abajo, relativa al punto de mira: se ven el pueblo, la casa de máquinas, el muro y el embalse. */
+const DIRECCION_VISOR = new THREE.Vector3(84, 86, 66);
+
+export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor', acercar = false } = {}) {
   const reducirMovimiento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  const temaOscuro = () => {
-    const forzado = document.documentElement.dataset.theme;
-    if (forzado) return forzado === 'dark';
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-  };
+  const temaOscuro = () => temaActual() === TEMA.OSCURO;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -442,7 +680,8 @@ export function crearObra3D(contenedor, { etapa = 0, modo = 'visor', acercar = f
   escena.background = CIELO_DIA.clone();
 
   const camara = new THREE.PerspectiveCamera(modo === 'fondo' ? 34 : 38, 1, 1, 600);
-  const objetivo = new THREE.Vector3(6, 4, 2);
+  // Punto de mira entre la represa y el pueblo, para que ambos entren en cuadro.
+  const objetivo = new THREE.Vector3(16, 5, 5);
 
   const hemi = new THREE.HemisphereLight('#dbeef7', '#4f6b3a', 1.1);
   const sol = new THREE.DirectionalLight('#fff3df', 2.2);
@@ -457,7 +696,7 @@ export function crearObra3D(contenedor, { etapa = 0, modo = 'visor', acercar = f
   const { pueblo, ventanas } = crearPueblo(rand);
   escena.add(pueblo, ventanas);
 
-  const rio = new THREE.Mesh(new THREE.PlaneGeometry(440, 10),mat(COLORES.agua, { roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92 }));
+  const rio = new THREE.Mesh(new THREE.PlaneGeometry(440, 10), mat(COLORES.agua, { roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92 }));
   rio.rotation.x = -Math.PI / 2;
   rio.position.y = -0.9;
   rio.receiveShadow = true;
@@ -473,8 +712,10 @@ export function crearObra3D(contenedor, { etapa = 0, modo = 'visor', acercar = f
     estacas: crearEstacas(),
     lindero: crearLindero(),
     dron: crearDron(),
-    campamento: crearCampamento(),
+    materiales: crearMateriales(),
     grua: crearGrua(),
+    contenedores: crearContenedores(),
+    taller: crearTaller(),
     cimientos: crearCimientos(),
     muro: crearMuro(),
     torres: crearTorres(),
@@ -519,26 +760,28 @@ export function crearObra3D(contenedor, { etapa = 0, modo = 'visor', acercar = f
     embalse.position.y = actual.agua;
   }
 
-  function ponerEtapa(n, { animar = false } = {}) {
-    const destino = Math.max(0, Math.min(ETAPA_FINAL, n));
-    const visibles = new Set(partesVisibles(destino));
+  /** Muestra la obra de `etapa` con `fraccion` (0 a 1) de sus misiones resueltas. */
+  function ponerAvance(etapa, fraccion, { animar = false } = {}) {
+    const destino = Math.max(0, Math.min(ETAPA_FINAL, etapa));
+    const obra = estadoObra(destino, fraccion);
+    const visibles = new Set(obra.partes);
     const animarDeVerdad = animar && !reducirMovimiento;
     let retardo = 0;
     for (const [nombre, obj] of Object.entries(piezas)) {
       const debe = visibles.has(nombre);
       if (debe && !obj.visible && animarDeVerdad && nombre !== 'muro') {
         obj.visible = true;
-        obj.position.y = obj.userData.base - 30;
+        obj.position.y = obj.userData.base - PROFUNDIDAD_EMERGER;
         emergiendo.push({ obj, inicio: reloj + retardo });
-        retardo += 0.35;
+        retardo += ESCALONADO_EMERGER_S;
       } else {
         obj.visible = debe;
         if (!emergiendo.some((e) => e.obj === obj)) obj.position.y = obj.userData.base;
       }
     }
-    meta.muro = alturaMuro(destino);
-    meta.agua = nivelEmbalse(destino);
-    meta.tarde = destino === ETAPA_FINAL ? 1 : 0;
+    meta.muro = obra.muro;
+    meta.agua = obra.agua;
+    meta.tarde = obra.inaugurada ? 1 : 0;
     if (!animarDeVerdad) {
       Object.assign(actual, meta);
       emergiendo.length = 0;
@@ -549,11 +792,13 @@ export function crearObra3D(contenedor, { etapa = 0, modo = 'visor', acercar = f
     etapaActual = destino;
   }
 
+  const ponerEtapa = (n, opciones) => ponerAvance(n, 1, opciones);
+
   // Cámara y controles.
   let controles = null;
   if (modo === 'visor') {
     // Vista aérea desde aguas abajo: se ven a la vez el pueblo, la casa de máquinas, el muro y el embalse.
-    camara.position.set(98, 92, 70).sub(objetivo).multiplyScalar(acercar ? 0.6 : 0.82).add(objetivo);
+    camara.position.copy(DIRECCION_VISOR).multiplyScalar(acercar ? 0.6 : 0.82).add(objetivo);
     controles = new OrbitControls(camara, renderer.domElement);
     controles.target.copy(objetivo);
     controles.enableDamping = true;
@@ -591,9 +836,8 @@ export function crearObra3D(contenedor, { etapa = 0, modo = 'visor', acercar = f
   let visible = true;
   const observadorVista = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
   observadorVista.observe(contenedor);
-  const temaMedia = window.matchMedia?.('(prefers-color-scheme: dark)');
   const alCambiarTema = () => aplicarAmbiente();
-  temaMedia?.addEventListener?.('change', alCambiarTema);
+  document.addEventListener(EVENTO_TEMA, alCambiarTema);
 
   const facilitar = (t) => 1 - (1 - t) ** 3;
   let ultimo = performance.now();
@@ -609,8 +853,8 @@ export function crearObra3D(contenedor, { etapa = 0, modo = 'visor', acercar = f
     // Emergen las piezas nuevas.
     for (let i = emergiendo.length - 1; i >= 0; i -= 1) {
       const { obj, inicio } = emergiendo[i];
-      const t = Math.min(1, Math.max(0, (reloj - inicio) / 1.6));
-      obj.position.y = obj.userData.base - 30 * (1 - facilitar(t));
+      const t = Math.min(1, Math.max(0, (reloj - inicio) / DURACION_EMERGER_S));
+      obj.position.y = obj.userData.base - PROFUNDIDAD_EMERGER * (1 - facilitar(t));
       if (t >= 1) emergiendo.splice(i, 1);
     }
     // Muro, agua y luz se acercan a su meta.
@@ -637,18 +881,19 @@ export function crearObra3D(contenedor, { etapa = 0, modo = 'visor', acercar = f
     renderer.render(escena, camara);
   }
 
-  ponerEtapa(etapa);
+  ponerAvance(etapa, fraccion);
   if (modo === 'fondo') camaraFondo(0);
   rafId = requestAnimationFrame(cuadro);
 
   return {
     ponerEtapa,
+    ponerAvance,
     get etapa() { return etapaActual; },
     destruir() {
       cancelAnimationFrame(rafId);
       observadorTamano.disconnect();
       observadorVista.disconnect();
-      temaMedia?.removeEventListener?.('change', alCambiarTema);
+      document.removeEventListener(EVENTO_TEMA, alCambiarTema);
       controles?.dispose();
       escena.traverse((o) => {
         o.geometry?.dispose();

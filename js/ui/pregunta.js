@@ -2,6 +2,7 @@
 // Maneja intentos, pistas, cobros al fondo, reputación y la vista previa de fórmulas.
 
 import { el, tex, millones } from './dom.js';
+import { normalizarExpresion } from '../core/respuestas.js';
 
 export const COSTO_ERROR = 3; // M COP por respuesta incorrecta (revisión técnica)
 export const COSTO_PISTA = 1.5; // M COP por pista
@@ -26,13 +27,16 @@ const MENSAJES = {
  * @param {string} [cfg.prefijo]    LaTeX que antecede al campo, p. ej. 'Δx ='
  * @param {Node|string} cfg.pista
  * @param {Node|string} cfg.solucion   explicación mostrada al resolver o agotar intentos
- * @param {object} ctx  { estado, capitulo, math }
- * @param {(r:{acierto:boolean, intentos:number}) => void} alTerminar
+ * @param {object} ctx  { estado, capitulo, math, memoria? }
+ *   memoria: { leer(id), guardar(id, registro) } del capítulo en curso. Con ella la pregunta recuerda
+ *   intentos, pista, respuesta y resultado; al volver se muestra como quedó, sin cobrar ni sumar otra vez.
+ * @param {(r:{acierto:boolean, intentos:number, restaurada:boolean}) => void} alTerminar
  */
 export function crearPregunta(cfg, ctx, alTerminar) {
   let intentos = 0;
   let terminada = false;
-  const { estado, capitulo } = ctx;
+  let acertada = false;
+  const { estado, capitulo, memoria } = ctx;
 
   const retro = el('div', { class: 'retro', role: 'status', 'aria-live': 'polite' });
   const zonaSolucion = el('div', { class: 'solucion', hidden: true });
@@ -77,14 +81,11 @@ export function crearPregunta(cfg, ctx, alTerminar) {
       class: 'campo',
       autocomplete: 'off',
       spellcheck: 'false',
-      inputmode: cfg.tipo === 'numero' ? 'decimal' : 'text',
       placeholder: cfg.marcador ?? '',
       'aria-label': 'Tu respuesta',
     });
     vistaPrevia = el('div', { class: 'vista-previa', 'aria-hidden': 'true' });
-    if (cfg.tipo === 'expresion') {
-      campo.addEventListener('input', () => actualizarVista());
-    }
+    campo.addEventListener('input', () => actualizarVista());
     const fila = el('div', { class: 'fila-campo' }, cfg.prefijo ? tex(cfg.prefijo) : null, campo);
     formulario.append(fila, vistaPrevia);
     enviar = () => evaluar(cfg.verificar(campo.value));
@@ -100,28 +101,64 @@ export function crearPregunta(cfg, ctx, alTerminar) {
       return;
     }
     try {
-      const normal = campo.value.replace(/\bln\s*\(/g, 'log(').replace(/\bsen\s*\(/g, 'sin(');
-      const latex = m.parse(normal).toTex({ parenthesis: 'auto', implicit: 'hide' });
-      vistaPrevia.replaceChildren(el('span', { class: 'vp-etiqueta' }, 'Así lo leo: '), tex(latex));
+      const latex = m.parse(normalizarExpresion(campo.value)).toTex({ parenthesis: 'auto', implicit: 'hide' });
+      // \displaystyle: fracciones y raíces a tamaño completo, más fáciles de leer que en línea.
+      vistaPrevia.replaceChildren(el('span', { class: 'vp-etiqueta' }, 'Así lo leo: '), tex(`\\displaystyle ${latex}`));
     } catch {
       vistaPrevia.replaceChildren(el('span', { class: 'vp-etiqueta' }, 'Expresión incompleta…'));
     }
   }
 
-  function mostrarPista() {
-    if (!zonaPista.hidden || terminada) return;
-    estado.gastar(COSTO_PISTA, `Pista: ${cfg.id}`, capitulo);
+  const respuestaActual = () => (cfg.tipo === 'opcion'
+    ? formulario.querySelector('input:checked')?.value ?? null
+    : campo.value);
+
+  function escribirRespuesta(respuesta) {
+    if (respuesta == null) return;
+    if (cfg.tipo === 'opcion') {
+      const opcion = formulario.querySelector(`input[value="${respuesta}"]`);
+      if (opcion) opcion.checked = true;
+    } else {
+      campo.value = respuesta;
+      actualizarVista();
+    }
+  }
+
+  function recordar() {
+    memoria?.guardar(cfg.id, { intentos, pista: !zonaPista.hidden, terminada, acierto: acertada, respuesta: respuestaActual() });
+  }
+
+  function revelarPista() {
     zonaPista.hidden = false;
     botonPista.disabled = true;
     botonPista.textContent = 'Pista usada';
   }
 
-  function cerrar(acierto) {
+  function mostrarPista() {
+    if (!zonaPista.hidden || terminada) return;
+    estado.gastar(COSTO_PISTA, `Pista: ${cfg.id}`, capitulo);
+    revelarPista();
+    recordar();
+  }
+
+  function reiniciarAnimacion(nodo, clase) {
+    nodo.classList.remove(clase);
+    void nodo.offsetWidth; // fuerza a repetir la animación en errores seguidos
+    nodo.classList.add(clase);
+  }
+
+  function cerrar(acierto, { restaurada = false } = {}) {
     terminada = true;
+    acertada = acierto;
+    seccion.classList.add(acierto ? 'pregunta-resuelta' : 'pregunta-fallida');
     formulario.querySelectorAll('input, button').forEach((n) => { n.disabled = true; });
     zonaSolucion.hidden = false;
     zonaSolucion.replaceChildren(el('strong', {}, acierto ? 'Solución: ' : 'Así se resolvía: '), cfg.solucion);
-    alTerminar({ acierto, intentos });
+    if (!restaurada) recordar();
+    const avisar = () => alTerminar({ acierto, intentos, restaurada });
+    // Al restaurar, la pregunta aún no está en la página: se avisa cuando termine de insertarse.
+    if (restaurada) queueMicrotask(avisar);
+    else avisar();
   }
 
   function evaluar(res) {
@@ -133,6 +170,7 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     }
     intentos += 1;
     contadorIntentos.textContent = `Intentos: ${intentos}/${INTENTOS_MAX}`;
+    recordar();
     if (res.ok) {
       const puntos = intentos === 1 ? REP_PRIMER_INTENTO : REP_CON_REINTENTOS;
       estado.ganarReputacion(puntos, `Acierto: ${cfg.id}`, capitulo);
@@ -142,6 +180,7 @@ export function crearPregunta(cfg, ctx, alTerminar) {
       return;
     }
     estado.gastar(COSTO_ERROR, `Revisión técnica: ${cfg.id}`, capitulo);
+    reiniciarAnimacion(formulario, 'sacudir');
     retro.className = 'retro retro-error';
     if (intentos >= INTENTOS_MAX) {
       retro.textContent = `${MENSAJES['no-coincide']} Se agotaron los intentos (−${millones(COSTO_ERROR)}).`;
@@ -151,11 +190,30 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     }
   }
 
-  return el('section', { class: 'pregunta', id: cfg.id },
+  /** Muestra la pregunta como quedó la última vez: intentos, pista, respuesta y, si terminó, la solución. */
+  function restaurar(registro) {
+    intentos = registro.intentos ?? 0;
+    contadorIntentos.textContent = `Intentos: ${intentos}/${INTENTOS_MAX}`;
+    if (registro.pista) revelarPista();
+    escribirRespuesta(registro.respuesta);
+    if (registro.terminada) {
+      retro.className = registro.acierto ? 'retro retro-ok' : 'retro retro-error';
+      retro.textContent = registro.acierto ? 'Ya la resolviste.' : 'Ya se agotaron los intentos de esta pregunta.';
+      cerrar(registro.acierto, { restaurada: true });
+    } else if (intentos > 0) {
+      retro.className = 'retro retro-aviso';
+      retro.textContent = `Retomas esta pregunta: te quedan ${INTENTOS_MAX - intentos} intento(s).`;
+    }
+  }
+
+  const seccion = el('section', { class: 'pregunta', id: cfg.id },
     el('div', { class: 'enunciado' }, cfg.enunciado),
     formulario,
     retro,
     zonaPista,
     zonaSolucion,
   );
+  const registro = memoria?.leer(cfg.id);
+  if (registro) restaurar(registro);
+  return seccion;
 }

@@ -12,8 +12,12 @@ export function estrellasPorPerdidas(perdidas) {
 }
 
 function inicial() {
-  return { fondo: FONDO_INICIAL, reputacion: 0, capitulos: {}, bitacora: [] };
+  // enCurso: progreso parcial de cada capítulo empezado y no terminado (preguntas y decisiones).
+  return { fondo: FONDO_INICIAL, reputacion: 0, capitulos: {}, bitacora: [], enCurso: {} };
 }
+
+const esObjeto = (valor) => typeof valor === 'object' && valor !== null && !Array.isArray(valor);
+const esProgresoValido = (enCurso) => esObjeto(enCurso) && esObjeto(enCurso.inicio) && esObjeto(enCurso.registros);
 
 function leer(almacen) {
   try {
@@ -21,7 +25,8 @@ function leer(almacen) {
     if (!crudo) return inicial();
     const datos = JSON.parse(crudo);
     if (typeof datos.fondo !== 'number' || typeof datos.reputacion !== 'number') return inicial();
-    return { ...inicial(), ...datos };
+    const enCurso = esObjeto(datos.enCurso) ? datos.enCurso : {}; // un progreso dañado no bloquea la partida
+    return { ...inicial(), ...datos, enCurso };
   } catch {
     return inicial();
   }
@@ -64,7 +69,30 @@ export function crearEstado(almacen) {
 
     completarCapitulo(id, resumen) {
       datos.capitulos = { ...datos.capitulos, [id]: resumen };
+      delete datos.enCurso[id]; // terminado: ya no hay progreso parcial que retomar
       guardar();
+    },
+
+    /**
+     * Memoria del capítulo `id` mientras se juega: lo resuelto se conserva al salir al mapa o recargar,
+     * para que al volver no se pueda cobrar ni sumar dos veces lo mismo.
+     * `inicio` guarda el fondo y la reputación con que se empezó, para liquidar el capítulo completo.
+     */
+    capituloEnCurso(id) {
+      if (!esProgresoValido(datos.enCurso[id])) {
+        datos.enCurso[id] = { inicio: { fondo: datos.fondo, reputacion: datos.reputacion }, registros: {} };
+        guardar();
+      }
+      const enCurso = () => datos.enCurso[id] ?? { inicio: {}, registros: {} };
+      return {
+        get inicio() { return { ...enCurso().inicio }; },
+        leer: (clave) => enCurso().registros[clave],
+        guardar: (clave, valor) => {
+          if (!datos.enCurso[id]) return; // el capítulo ya se completó o la partida se reinició
+          datos.enCurso[id].registros[clave] = valor;
+          guardar();
+        },
+      };
     },
 
     reiniciar() {
