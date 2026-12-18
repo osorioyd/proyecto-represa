@@ -279,7 +279,7 @@ async function abrirCapitulo(capitulo) {
       ...(practica ? [avisoPractica()] : []), // replaceChildren, a diferencia de el(), escribiría «null»
       el('div', { class: 'vista-capitulo' }, columna, panel.nodo),
     );
-    modulo.montar(columna, { ...ctxBase, estado: estadoDelCapitulo, alSalir: mapa, completarMision: panel.completarMision });
+    modulo.montar(columna, { ...ctxBase, estado: estadoDelCapitulo, practica, alSalir: mapa, completarMision: panel.completarMision });
     panel.iniciar();
     window.scrollTo({ top: 0 });
   } catch (error) {

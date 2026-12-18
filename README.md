@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** prototipo v0.5. Los capítulos 1 a 4 son jugables; los capítulos 5 y 6 aparecen en el mapa como "En construcción". Cada capítulo se desbloquea al terminar el anterior.
+**Estado:** versión 1.0. Los seis capítulos son jugables. Cada capítulo se desbloquea al terminar el anterior.
 
 ## Cómo jugarlo
 
@@ -34,10 +34,10 @@ La mini hidroeléctrica se construye en 3D (Three.js, estilo low-poly) a medida 
 | 0 | - | Valle del río, bosque y pueblo |
 | 1 | Topografía | Estacas, lindero del lote con franjas de Riemann y el dron |
 | 2 | Taller | Materiales, grúa torre, contenedores y taller |
-| 3 | Planos | Excavadora, estación topográfica y limnímetro, armadura de acero y losa de cimentación |
+| 3 | Planos | Excavadora (se retira al empezar la fase 4), estación topográfica y limnímetro, armadura de acero y losa de cimentación |
 | 4 | Embalse y cableado | El muro empieza a subir, embalse llenándose, canal de conducción, torres y cable (catenaria) |
 | 5 | Tanques y turbinas | Tanque de carga, tubería de presión y casa de máquinas |
-| 6 | Muro y negocio | Muro completo con compuertas, vertedero, embalse lleno y el pueblo con luz al atardecer |
+| 6 | Muro y negocio | Compuertas, vertedero, subestación y el pueblo con luz al atardecer; el campamento se desmonta y el canal lleva agua |
 
 - **Portada:** la represa terminada de fondo, con la cámara girando despacio.
 - **Mapa de la obra:** un visor girable con el avance real del jugador. Los botones "Fase N" y "Ver en 3D" muestran cómo se construye cada fase.
@@ -92,9 +92,15 @@ juego/
 │       ├── cap3-planos/
 │       │   ├── logica.js       Perfil del lecho, nivel de equilibrio e integrales de referencia
 │       │   └── capitulo.js     Misiones 1-4, la decisión del nivel y la interventoría
-│       └── cap4-embalse/
-│           ├── logica.js       Áreas entre curvas, longitudes de arco y el pedido de cable
-│           └── capitulo.js     Misiones 1-4, la decisión del cable y la interventoría
+│       ├── cap4-embalse/
+│       │   ├── logica.js       Áreas entre curvas, longitudes de arco y el pedido de cable
+│       │   └── capitulo.js     Misiones 1-4, la decisión del cable y la interventoría
+│       ├── cap5-tanques/
+│       │   ├── logica.js       Discos, arandelas, superficie de revolución y diseños del tanque
+│       │   └── capitulo.js     Misiones 1-3, la decisión del tanque y la interventoría
+│       └── cap6-negocio/
+│           ├── logica.js       Fuerza hidrostática, resorte, mercado y valor presente de las ofertas
+│           └── capitulo.js     Misiones 1-4, la decisión de la venta, la interventoría y el balance final
 ├── scripts/servidor.mjs        Servidor local sin caché para desarrollo (npm start)
 └── tests/                      Pruebas con node:test
 ```
@@ -149,6 +155,27 @@ Son los ejemplos de las diapositivas del Tema 5, adaptados a la obra.
 6. **Interventoría:** liquida el pedido, compara el cable con la distancia en línea recta y sella la fase completada.
 
 Las diapositivas del Tema 6 presentan las tres herramientas (área bajo la curva, área entre curvas y longitud de arco, con el ejemplo del cable suspendido); los ejercicios se diseñaron para la historia de la represa.
+
+### Capítulo 5: Tanques y turbinas (Tema 7)
+
+1. **El tanque de carga (método de discos):** el cuenco desarenador se forma al girar y = √x en [0, 4] alrededor del eje x. Cada disco tiene área πx y el volumen es π∫₀⁴ x dx = 8π m³.
+2. **La tobera de la tubería (método de arandelas):** la región entre y = x (radio exterior) y y = x² (radio interior) en [0, 1]. El integrando es x² − x⁴ (no (x − x²)²) y el volumen es 2π/15 m³.
+3. **La válvula esférica (superficie de revolución):** el semicírculo y = √(1 − x²) en [−1, 1]. Con y′ = −x/√(1 − x²), el componente de arco es 1/√(1 − x²), las raíces se cancelan y S = 4π m².
+4. **Decisión apoyada en matemáticas:** el tanque hidroneumático debe guardar 36π m³. Hay tres diseños con ese volumen: cilindro r = 3, h = 4 (42π m² de lámina), **esfera r = 3 (36π m², óptimo, +150 de reputación)** y cilindro r = 2, h = 9 (44π m²). Cada m² por encima de la esfera cuesta $0,2 M.
+5. **Interventoría:** compara la lámina de los tres diseños, liquida el exceso y sella la fase completada.
+
+Son los tres ejemplos resueltos de las diapositivas del Tema 7, adaptados a la obra.
+
+### Capítulo 6: Muro, compuertas y negocio (Tema 8)
+
+1. **Las compuertas (fuerza hidrostática):** compuerta de 5 m × 3 m con el borde superior al nivel del agua. F = ∫₀³ (1000)(9,8)·y·5 dy = 220 500 N; la mitad de abajo (de 1,5 a 3 m) soporta 165 375 N, tres cuartos del total.
+2. **La compuerta del vertedero (trabajo, ley de Hooke):** 4000 N comprimen el resorte 0,2 m, así que k = 20 000 N/m. El trabajo de 0,2 a 0,4 m es ∫ 20000x dx = 1200 J.
+3. **La tarifa del pueblo (excedentes):** D(q) = 50 − 0,05q² y S(q) = 14 + 0,04q² se equilibran en Q₀ = 20 y P₀ = 30. EC = 800/3 y EP = 640/3.
+4. **El valor de la energía (valor presente, r = 10 %, 10 años):** el contrato fijo de 10 M/año vale 100(1 − e⁻¹) ≈ 63,21; el creciente 4 + 1,2t vale 160 − 280e⁻¹ ≈ 56,99 (por partes). Los dos suman 100 M en pagos.
+5. **Decisión apoyada en matemáticas:** a quién venderle la energía. Hay tres ofertas: pago único de $60 M, **contrato fijo (VP 63,21, óptimo, +150 de reputación)** y contrato creciente (VP 56,99). Se pierde la diferencia de valor presente frente a la mejor.
+6. **Interventoría e inauguración:** liquida la venta, completa la obra al 100 % (el campamento se desmonta, el canal lleva agua y el pueblo se ilumina) y muestra el balance de toda la obra: fondo final, reputación total y estrellas.
+
+Son los ejemplos resueltos de las diapositivas del Tema 8, adaptados a la obra. En el de excedentes se ajustó la oferta para que el equilibrio sea exacto (la diapositiva redondea Q₀ ≈ 16,3).
 
 ## Cómo agregar un capítulo
 

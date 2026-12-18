@@ -8,7 +8,7 @@ export const ETAPAS = [
   { n: 3, capitulo: 'cap3', titulo: 'Cimientos', construye: 'Excavación, instrumentos calibrados, armadura de acero y cimentación del muro sobre el cauce.' },
   { n: 4, capitulo: 'cap4', titulo: 'Embalse y línea eléctrica', construye: 'El muro sube, el embalse empieza a llenarse, se reviste el canal de conducción y se tienden las torres y el cable hacia el pueblo.' },
   { n: 5, capitulo: 'cap5', titulo: 'Tanque y casa de máquinas', construye: 'Tanque de carga, tubería de presión y casa de máquinas con las turbinas.' },
-  { n: 6, capitulo: 'cap6', titulo: 'Represa inaugurada', construye: 'Muro completo con compuertas, embalse lleno y el pueblo con luz.' },
+  { n: 6, capitulo: 'cap6', titulo: 'Represa inaugurada', construye: 'Muro completo con compuertas y vertedero, subestación conectada, embalse lleno y el pueblo con luz.' },
 ];
 
 export const ETAPA_FINAL = ETAPAS.length - 1;
@@ -42,6 +42,7 @@ const PIEZAS = {
   casaMaquinas: { desde: 5, hasta: PERMANENTE },
   compuertas: { desde: 6, hasta: PERMANENTE },
   vertedero: { desde: 6, hasta: PERMANENTE },
+  subestacion: { desde: 6, hasta: PERMANENTE },
   lucesPueblo: { desde: 6, hasta: PERMANENTE },
 };
 
@@ -72,6 +73,7 @@ export const DESCRIPCION_PIEZA = {
   casaMaquinas: 'Casa de máquinas con sus turbinas',
   compuertas: 'Compuertas del muro instaladas',
   vertedero: 'Vertedero de excesos listo',
+  subestacion: 'Subestación eléctrica conectada a la línea',
   lucesPueblo: '¡El pueblo se ilumina!',
 };
 

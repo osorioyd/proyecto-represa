@@ -42,13 +42,13 @@ export function crearGrafica({ dominio, rango, etiquetaX = 'x', etiquetaY = 'y',
   for (const x of marcas(x0, x1, pasoX)) {
     capaFondo.append(svg('line', { x1: sx(x), x2: sx(x), y1: sy(y0), y2: sy(y1), class: 'g-reja' }));
     const t = svg('text', { x: sx(x), y: alto - m.aba + 18, class: 'g-marca', 'text-anchor': 'middle' });
-    t.textContent = x;
+    t.textContent = x.toLocaleString('es-CO');
     capaFondo.append(t);
   }
   for (const y of marcas(y0, y1, pasoY)) {
     capaFondo.append(svg('line', { x1: sx(x0), x2: sx(x1), y1: sy(y), y2: sy(y), class: 'g-reja' }));
     const t = svg('text', { x: m.izq - 8, y: sy(y) + 4, class: 'g-marca', 'text-anchor': 'end' });
-    t.textContent = y;
+    t.textContent = y.toLocaleString('es-CO');
     capaFondo.append(t);
   }
   capaFondo.append(

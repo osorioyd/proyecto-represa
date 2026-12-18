@@ -155,3 +155,20 @@ test('la excavadora termina su trabajo con los cimientos: ya no aparece al empez
   assert.ok(!estadoObra(4, 0.5).partes.includes('excavacion'));
   assert.ok(!partesVisibles(5).includes('excavacion'));
 });
+
+test('los tanques y turbinas se construyen en orden: tanque, tubería y casa de máquinas (una pieza por misión)', () => {
+  assert.deepEqual(partesNuevas(5), ['tanque', 'tuberia', 'casaMaquinas']);
+  assert.deepEqual(piezasReveladas(5, 0, 1 / 3), ['tanque']);
+  assert.deepEqual(piezasReveladas(5, 1 / 3, 2 / 3), ['tuberia']);
+  assert.deepEqual(piezasReveladas(5, 2 / 3, 1), ['casaMaquinas']);
+});
+
+test('la inauguración se construye en orden: compuertas, vertedero, subestación y luces (una pieza por misión)', () => {
+  assert.deepEqual(partesNuevas(6), ['compuertas', 'vertedero', 'subestacion', 'lucesPueblo']);
+  assert.deepEqual(piezasReveladas(6, 2 / 4, 3 / 4), ['subestacion']);
+  assert.deepEqual(piezasReveladas(6, 3 / 4, 1), ['lucesPueblo']);
+  for (const pieza of ['grua', 'materiales', 'contenedores', 'taller']) {
+    assert.ok(estadoObra(6, 3 / 4).partes.includes(pieza), `${pieza} sigue mientras se termina la obra`);
+    assert.ok(!partesVisibles(6).includes(pieza), `${pieza} se desmonta al inaugurar`);
+  }
+});

@@ -597,37 +597,85 @@ function crearMuro() {
   return g;
 }
 
-/** Canal de conducción: corre por la ladera, sobre el nivel final del embalse, hasta donde irá el tanque de carga. */
-const CANAL = { desdeX: -34, hastaX: -7, z: 24.5, tramo: 1.8, ancho: 3, alto: 1.3, grosor: 0.3 };
+// ---------- Conducción del agua: bocatoma → canal → tanque de carga → tubería → casa de máquinas ----------
+// Todo queda aguas abajo del muro (x > 3), donde el embalse no inunda, salvo la bocatoma, que toma el agua
+// en la cara del embalse por debajo de su nivel final (15 m). El canal baja con pendiente suave, nunca sube.
 
-function tramoDeCanal(x, materiales) {
-  const { z, tramo, ancho, alto, grosor } = CANAL;
-  const y = altura(x, z) + 0.2;
-  const tramoGrupo = new THREE.Group();
-  const fondo = malla(new THREE.BoxGeometry(tramo, grosor, ancho), materiales.concreto);
+const NIVEL_FINAL_EMBALSE = 15;
+const CASA_MAQUINAS = { x: 21, z: 13 };
+const TANQUE = { x: 8, z: 21.5, radio: 4.2, alto: 10, base: 13.4 };
+const CANAL = {
+  z: 21.3,
+  desdeX: -3.5, // atraviesa el estribo del muro
+  hastaX: TANQUE.x - TANQUE.radio,
+  cotaInicio: 14, // cota del fondo: el agua del canal queda bajo el nivel final del embalse
+  cotaFin: 13.8,
+  tramos: 6,
+  ancho: 3,
+  alto: 1.3,
+  grosor: 0.3,
+  holguraApoyo: 0.3, // si el fondo queda más alto que esto sobre el terreno, el tramo lleva un apoyo
+};
+const AGUA_EN_CANAL = 0.8; // altura del agua sobre el fondo del canal
+
+const cotaCanal = (x) =>
+  CANAL.cotaInicio + ((x - CANAL.desdeX) / (CANAL.hastaX - CANAL.desdeX)) * (CANAL.cotaFin - CANAL.cotaInicio);
+
+function tramoDeCanal(x, largo, materiales) {
+  const { z, ancho, alto, grosor, holguraApoyo } = CANAL;
+  const y = cotaCanal(x);
+  const tramo = new THREE.Group();
+  const fondo = malla(new THREE.BoxGeometry(largo, grosor, ancho), materiales.concreto);
   fondo.position.set(x, y, z);
-  tramoGrupo.add(fondo);
+  tramo.add(fondo);
   for (const lado of [-1, 1]) {
-    const pared = malla(new THREE.BoxGeometry(tramo, alto, grosor), materiales.concreto);
+    const pared = malla(new THREE.BoxGeometry(largo, alto, grosor), materiales.concreto);
     pared.position.set(x, y + alto / 2, z + lado * (ancho - grosor) / 2);
-    tramoGrupo.add(pared);
+    tramo.add(pared);
   }
-  const agua = malla(new THREE.BoxGeometry(tramo, 0.12, ancho - 2 * grosor), materiales.agua, { sombra: false });
-  agua.position.set(x, y + alto * 0.55, z);
-  tramoGrupo.add(agua);
-  return tramoGrupo;
+  const suelo = altura(x, z);
+  if (y - suelo > holguraApoyo) {
+    const apoyo = malla(new THREE.BoxGeometry(0.8, y - suelo + 1, ancho * 0.7), materiales.apoyo);
+    apoyo.position.set(x, (y + suelo - 1) / 2, z);
+    tramo.add(apoyo);
+  }
+  return tramo;
+}
+
+/** Bocatoma en la cara del embalse: una caja con rejilla que queda medio sumergida cuando el embalse se llena. */
+function crearBocatoma(materiales) {
+  const x = CANAL.desdeX - 1.4;
+  const suelo = altura(x, CANAL.z);
+  const tope = NIVEL_FINAL_EMBALSE + 1.2;
+  const bocatoma = new THREE.Group();
+  const cuerpo = malla(new THREE.BoxGeometry(2.4, tope - suelo + 1, CANAL.ancho + 1), materiales.apoyo);
+  cuerpo.position.set(x, (tope + suelo - 1) / 2, CANAL.z);
+  const rejilla = malla(new THREE.BoxGeometry(0.2, 1.6, CANAL.ancho - 0.4), mat(COLORES.acero));
+  rejilla.position.set(x - 1.25, cotaCanal(CANAL.desdeX) + 0.8, CANAL.z);
+  bocatoma.add(cuerpo, rejilla);
+  return bocatoma;
 }
 
 function crearCanal() {
   const g = new THREE.Group();
   const materiales = {
     concreto: mat(COLORES.concreto),
+    apoyo: mat(COLORES.concretoOscuro),
     agua: mat(COLORES.agua, { transparent: true, opacity: 0.85, roughness: 0.2 }),
   };
-  for (let x = CANAL.desdeX; x <= CANAL.hastaX; x += CANAL.tramo) g.add(tramoDeCanal(x, materiales));
-  const bocatoma = malla(new THREE.BoxGeometry(2.4, 2.6, 4), mat(COLORES.concretoOscuro));
-  bocatoma.position.set(CANAL.desdeX - 1.8, altura(CANAL.desdeX, CANAL.z) + 1, CANAL.z);
-  g.add(bocatoma);
+  const largo = (CANAL.hastaX - CANAL.desdeX) / CANAL.tramos;
+  for (let i = 0; i < CANAL.tramos; i += 1) g.add(tramoDeCanal(CANAL.desdeX + largo * (i + 0.5), largo, materiales));
+  g.add(crearBocatoma(materiales));
+
+  // El agua solo corre por el canal cuando el embalse llega a la bocatoma (central en operación).
+  const largoTotal = CANAL.hastaX - CANAL.desdeX;
+  const agua = malla(new THREE.BoxGeometry(largoTotal, 0.12, CANAL.ancho - 2 * CANAL.grosor), materiales.agua, { sombra: false });
+  const xMedio = (CANAL.desdeX + CANAL.hastaX) / 2;
+  agua.position.set(xMedio, cotaCanal(xMedio) + AGUA_EN_CANAL, CANAL.z);
+  agua.rotation.z = Math.atan2(CANAL.cotaFin - CANAL.cotaInicio, largoTotal);
+  agua.visible = false;
+  g.add(agua);
+  g.userData.agua = agua;
   return g;
 }
 
@@ -658,26 +706,29 @@ function crearVertedero() {
   return g;
 }
 
-const CASA_MAQUINAS = { x: 21, z: 13 };
-const TANQUE = { x: -2, z: 23 };
+const PEDESTAL_TANQUE = 9; // metros de pedestal bajo el tanque: la ladera es empinada y el lado de abajo quedaría en el aire
 
+/** Tanque de carga al final del canal, sobre un pedestal de concreto que baja hasta la ladera. */
 function crearTanque() {
+  const { x, z, radio, alto, base } = TANQUE;
   const g = new THREE.Group();
-  const y = altura(TANQUE.x, TANQUE.z);
-  const cuerpo = malla(new THREE.CylinderGeometry(4.2, 4.2, 10, 24), mat('#d4d8d0'));
-  cuerpo.position.set(TANQUE.x, y + 5, TANQUE.z);
-  const anillo = malla(new THREE.CylinderGeometry(4.4, 4.4, 0.6, 24), mat(COLORES.techo));
-  anillo.position.set(TANQUE.x, y + 7.5, TANQUE.z);
-  const tapa = malla(new THREE.ConeGeometry(4.5, 1.8, 24), mat(COLORES.techo));
-  tapa.position.set(TANQUE.x, y + 10.9, TANQUE.z);
-  g.add(cuerpo, anillo, tapa);
+  const pedestal = malla(new THREE.CylinderGeometry(radio + 0.4, radio + 0.8, PEDESTAL_TANQUE, 24), mat(COLORES.concretoOscuro));
+  pedestal.position.set(x, base - PEDESTAL_TANQUE / 2, z);
+  const cuerpo = malla(new THREE.CylinderGeometry(radio, radio, alto, 24), mat('#d4d8d0'));
+  cuerpo.position.set(x, base + alto / 2, z);
+  const anillo = malla(new THREE.CylinderGeometry(radio + 0.2, radio + 0.2, 0.6, 24), mat(COLORES.techo));
+  anillo.position.set(x, base + alto * 0.75, z);
+  const tapa = malla(new THREE.ConeGeometry(radio + 0.3, 1.8, 24), mat(COLORES.techo));
+  tapa.position.set(x, base + alto + 0.9, z);
+  g.add(pedestal, cuerpo, anillo, tapa);
   return g;
 }
 
+/** Tubería de presión: baja por la ladera desde el pie del tanque hasta el costado de la casa de máquinas. */
 function crearTuberia() {
   const pts = [];
-  const desde = { x: TANQUE.x + 3.5, z: TANQUE.z - 2.5 };
-  const hasta = { x: CASA_MAQUINAS.x - 4, z: CASA_MAQUINAS.z + 3 };
+  const desde = { x: TANQUE.x + 1, z: TANQUE.z - TANQUE.radio - 0.4 };
+  const hasta = { x: CASA_MAQUINAS.x - 7.6, z: CASA_MAQUINAS.z - 3 };
   for (let i = 0; i <= 24; i += 1) {
     const t = i / 24;
     const x = desde.x + (hasta.x - desde.x) * t;
@@ -716,6 +767,46 @@ function crearCasaMaquinas() {
   const canal = malla(new THREE.BoxGeometry(4, 0.3, 7), mat(COLORES.agua, { transparent: true, opacity: 0.8 }), { sombra: false });
   canal.position.set(x, y - 0.4, z - 9);
   g.add(canal);
+  return g;
+}
+
+/** Subestación detrás de la casa de máquinas: eleva el voltaje antes de que la energía salga por la línea. */
+const SUBESTACION = { x: 24.5, z: 20.2, ancho: 6.4, fondo: 3.6, pedestal: 7 };
+
+function cotaSubestacion() {
+  const { x, z, ancho, fondo } = SUBESTACION;
+  const esquinas = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => altura(x + (sx * ancho) / 2, z + (sz * fondo) / 2));
+  return Math.max(...esquinas) + 0.2;
+}
+
+function crearSubestacion() {
+  const { x, z, ancho, fondo, pedestal } = SUBESTACION;
+  const base = cotaSubestacion();
+  const g = new THREE.Group();
+  const losa = malla(new THREE.BoxGeometry(ancho, pedestal, fondo), mat(COLORES.concretoOscuro));
+  losa.position.set(x, base - pedestal / 2, z);
+  g.add(losa);
+  const acero = mat(COLORES.acero);
+  const porcelana = mat('#d9d4c7');
+  for (const dx of [-1.6, 1.6]) {
+    const transformador = malla(new THREE.BoxGeometry(1.8, 1.8, 1.5), acero);
+    transformador.position.set(x + dx, base + 0.9, z);
+    g.add(transformador);
+    for (const dz of [-0.45, 0, 0.45]) {
+      const aislador = malla(new THREE.CylinderGeometry(0.12, 0.16, 0.8, 8), porcelana);
+      aislador.position.set(x + dx, base + 2.2, z + dz);
+      g.add(aislador);
+    }
+  }
+  // Pórtico de salida hacia la primera torre.
+  for (const dx of [-ancho / 2 + 0.3, ancho / 2 - 0.3]) {
+    const poste = malla(new THREE.BoxGeometry(0.3, 4.2, 0.3), acero);
+    poste.position.set(x + dx, base + 2.1, z + fondo / 2 - 0.3);
+    g.add(poste);
+  }
+  const viga = malla(new THREE.BoxGeometry(ancho - 0.3, 0.3, 0.3), acero);
+  viga.position.set(x, base + 4.2, z + fondo / 2 - 0.3);
+  g.add(viga);
   return g;
 }
 
@@ -840,6 +931,7 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     casaMaquinas: crearCasaMaquinas(),
     compuertas: crearCompuertas(),
     vertedero: crearVertedero(),
+    subestacion: crearSubestacion(),
     lucesPueblo: ventanas,
   };
   for (const [nombre, obj] of Object.entries(piezas)) {
@@ -897,6 +989,7 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     meta.muro = obra.muro;
     meta.agua = obra.agua;
     meta.tarde = obra.inaugurada ? 1 : 0;
+    piezas.canal.userData.agua.visible = obra.inaugurada;
     if (!animarDeVerdad) {
       Object.assign(actual, meta);
       emergiendo.length = 0;

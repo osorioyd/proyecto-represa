@@ -413,6 +413,8 @@ button { font: inherit; }
 .tabla-liq th { text-align: left; font-weight: 500; color: var(--tinta-suave); padding: 6px 0; }
 .tabla-liq td { text-align: right; font-family: var(--f-datos); font-variant-numeric: tabular-nums; padding: 6px 0; }
 .tabla-liq tr + tr { border-top: 1px solid var(--reja); }
+.tabla-liq caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+.tabla-liq .fila-elegida th, .tabla-liq .fila-elegida td { color: var(--tinta); font-weight: 700; }
 .fila-total th, .fila-total td { color: var(--tinta); font-weight: 700; border-top: 2px solid var(--tinta); }
 .estrellas { font-size: 2rem; color: var(--marca); letter-spacing: 0.1em; margin: 0; }
 .fase-estado .estrellas { font-size: 1.2rem; }

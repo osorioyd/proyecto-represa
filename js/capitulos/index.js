@@ -40,6 +40,7 @@ export const CAPITULOS = [
     titulo: 'Tanques y turbinas',
     fase: 'Fabricar tanques y carcasas',
     temas: ['Método de discos', 'Método de arandelas', 'Superficie de revolución'],
+    cargar: () => import('./cap5-tanques/capitulo.js'),
   },
   {
     id: 'cap6',
@@ -47,5 +48,6 @@ export const CAPITULOS = [
     titulo: 'Muro, compuertas y negocio',
     fase: 'Construir, financiar e inaugurar',
     temas: ['Fuerza hidrostática', 'Trabajo', 'Excedentes del consumidor y del productor', 'Valor presente'],
+    cargar: () => import('./cap6-negocio/capitulo.js'),
   },
 ];
