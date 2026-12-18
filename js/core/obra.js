@@ -6,7 +6,7 @@ export const ETAPAS = [
   { n: 1, capitulo: 'cap1', titulo: 'Lote medido', construye: 'Vuelo del dron, estacas topográficas y lindero del lote.' },
   { n: 2, capitulo: 'cap2', titulo: 'Campamento de obra', construye: 'Materiales, grúa torre, contenedores y taller.' },
   { n: 3, capitulo: 'cap3', titulo: 'Cimientos', construye: 'Excavación, instrumentos calibrados, armadura de acero y cimentación del muro sobre el cauce.' },
-  { n: 4, capitulo: 'cap4', titulo: 'Embalse y línea eléctrica', construye: 'El muro sube, el embalse empieza a llenarse y se tienden las torres y el cable hacia el pueblo.' },
+  { n: 4, capitulo: 'cap4', titulo: 'Embalse y línea eléctrica', construye: 'El muro sube, el embalse empieza a llenarse, se reviste el canal de conducción y se tienden las torres y el cable hacia el pueblo.' },
   { n: 5, capitulo: 'cap5', titulo: 'Tanque y casa de máquinas', construye: 'Tanque de carga, tubería de presión y casa de máquinas con las turbinas.' },
   { n: 6, capitulo: 'cap6', titulo: 'Represa inaugurada', construye: 'Muro completo con compuertas, embalse lleno y el pueblo con luz.' },
 ];
@@ -29,11 +29,12 @@ const PIEZAS = {
   grua: { desde: 2, hasta: 6 }, // se desmonta al inaugurar, después de levantar el muro
   contenedores: { desde: 2, hasta: 6 },
   taller: { desde: 2, hasta: 6 },
-  excavacion: { desde: 3, hasta: 5 }, // la excavadora sigue mientras sube el muro
+  excavacion: { desde: 3, hasta: 4, salida: SALIDA.AL_EMPEZAR }, // termina su trabajo con la plataforma lista
   instrumentos: { desde: 3, hasta: PERMANENTE }, // el limnímetro se queda midiendo el río
   armadura: { desde: 3, hasta: 4 }, // las varillas quedan dentro del muro cuando este sube
   cimientos: { desde: 3, hasta: PERMANENTE },
   muro: { desde: 4, hasta: PERMANENTE },
+  canal: { desde: 4, hasta: PERMANENTE }, // lleva el agua del embalse al tanque de carga
   torres: { desde: 4, hasta: PERMANENTE },
   cable: { desde: 4, hasta: PERMANENTE },
   tanque: { desde: 5, hasta: PERMANENTE },
@@ -63,6 +64,7 @@ export const DESCRIPCION_PIEZA = {
   armadura: 'Armadura de acero y pernos de anclaje',
   cimientos: 'Losa de cimentación vaciada sobre el cauce',
   muro: 'El muro empieza a levantarse',
+  canal: 'Canal de conducción revestido en concreto',
   torres: 'Torres de la línea eléctrica en pie',
   cable: 'Cable tendido hacia el pueblo',
   tanque: 'Tanque de carga construido',

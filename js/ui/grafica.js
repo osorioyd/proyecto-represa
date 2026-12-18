@@ -16,7 +16,14 @@ function svg(etiqueta, atributos = {}) {
  * @param {string}  [cfg.etiquetaX] [cfg.etiquetaY]
  * @param {string}  [cfg.descripcion] texto para lectores de pantalla
  */
-export function crearGrafica({ dominio, rango, etiquetaX = 'x', etiquetaY = 'y', descripcion = 'Gráfica' }) {
+/** Valores múltiplos de `paso` dentro de [desde, hasta], para la cuadrícula y las marcas de los ejes. */
+function marcas(desde, hasta, paso) {
+  const lista = [];
+  for (let k = Math.ceil(desde / paso); k * paso <= hasta; k += 1) lista.push(k * paso);
+  return lista;
+}
+
+export function crearGrafica({ dominio, rango, etiquetaX = 'x', etiquetaY = 'y', descripcion = 'Gráfica', pasoX = 1, pasoY = 1 }) {
   const ancho = 640;
   const alto = 400;
   const m = { izq: 48, der: 20, arr: 18, aba: 42 };
@@ -31,14 +38,14 @@ export function crearGrafica({ dominio, rango, etiquetaX = 'x', etiquetaY = 'y',
   const capaCurvas = svg('g', { class: 'g-curvas' });
   raiz.append(capaFondo, capaRegiones, capaCurvas);
 
-  // Cuadrícula y ejes con marcas enteras.
-  for (let x = Math.ceil(x0); x <= x1; x += 1) {
+  // Cuadrícula y ejes con marcas cada `pasoX` y `pasoY` (enteras por defecto).
+  for (const x of marcas(x0, x1, pasoX)) {
     capaFondo.append(svg('line', { x1: sx(x), x2: sx(x), y1: sy(y0), y2: sy(y1), class: 'g-reja' }));
     const t = svg('text', { x: sx(x), y: alto - m.aba + 18, class: 'g-marca', 'text-anchor': 'middle' });
     t.textContent = x;
     capaFondo.append(t);
   }
-  for (let y = Math.ceil(y0); y <= y1; y += 1) {
+  for (const y of marcas(y0, y1, pasoY)) {
     capaFondo.append(svg('line', { x1: sx(x0), x2: sx(x1), y1: sy(y), y2: sy(y), class: 'g-reja' }));
     const t = svg('text', { x: m.izq - 8, y: sy(y) + 4, class: 'g-marca', 'text-anchor': 'end' });
     t.textContent = y;

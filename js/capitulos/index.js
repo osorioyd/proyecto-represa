@@ -32,6 +32,7 @@ export const CAPITULOS = [
     titulo: 'Embalse y cableado',
     fase: 'Diseñar el embalse y la línea eléctrica',
     temas: ['Área entre curvas', 'Longitud de arco'],
+    cargar: () => import('./cap4-embalse/capitulo.js'),
   },
   {
     id: 'cap5',

@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** prototipo v0.4. Los capítulos 1, 2 y 3 son jugables; los capítulos 4 a 6 aparecen en el mapa como "En construcción". Cada capítulo se desbloquea al terminar el anterior.
+**Estado:** prototipo v0.5. Los capítulos 1 a 4 son jugables; los capítulos 5 y 6 aparecen en el mapa como "En construcción". Cada capítulo se desbloquea al terminar el anterior.
 
 ## Cómo jugarlo
 
@@ -35,7 +35,7 @@ La mini hidroeléctrica se construye en 3D (Three.js, estilo low-poly) a medida 
 | 1 | Topografía | Estacas, lindero del lote con franjas de Riemann y el dron |
 | 2 | Taller | Materiales, grúa torre, contenedores y taller |
 | 3 | Planos | Excavadora, estación topográfica y limnímetro, armadura de acero y losa de cimentación |
-| 4 | Embalse y cableado | El muro empieza a subir, embalse llenándose, torres y cable (catenaria) |
+| 4 | Embalse y cableado | El muro empieza a subir, embalse llenándose, canal de conducción, torres y cable (catenaria) |
 | 5 | Tanques y turbinas | Tanque de carga, tubería de presión y casa de máquinas |
 | 6 | Muro y negocio | Muro completo con compuertas, vertedero, embalse lleno y el pueblo con luz al atardecer |
 
@@ -89,9 +89,12 @@ juego/
 │       ├── cap2-taller/
 │       │   ├── logica.js       Plantas de concreto, contrato e integrales de referencia
 │       │   └── capitulo.js     Misiones 1-4, la decisión del contrato y la interventoría
-│       └── cap3-planos/
-│           ├── logica.js       Perfil del lecho, nivel de equilibrio e integrales de referencia
-│           └── capitulo.js     Misiones 1-4, la decisión del nivel y la interventoría
+│       ├── cap3-planos/
+│       │   ├── logica.js       Perfil del lecho, nivel de equilibrio e integrales de referencia
+│       │   └── capitulo.js     Misiones 1-4, la decisión del nivel y la interventoría
+│       └── cap4-embalse/
+│           ├── logica.js       Áreas entre curvas, longitudes de arco y el pedido de cable
+│           └── capitulo.js     Misiones 1-4, la decisión del cable y la interventoría
 ├── scripts/servidor.mjs        Servidor local sin caché para desarrollo (npm start)
 └── tests/                      Pruebas con node:test
 ```
@@ -135,6 +138,17 @@ Las constantes están en `js/ui/pregunta.js` (costos de error y de pista) y en `
 5. **Interventoría:** cobra el acarreo del nivel elegido, muestra el corte y el relleno sobre el perfil y explica el nivel de equilibrio.
 
 Son los ejemplos de las diapositivas del Tema 5, adaptados a la obra.
+
+### Capítulo 4: Embalse y cableado (Tema 6)
+
+1. **El vaso del embalse (área entre una curva y una recta):** el fondo del valle es p(x) = x²/4 y el agua llega a y = 9. Los límites son los cortes (x = ±6), la profundidad es 9 − x²/4 y la sección mide 72 m².
+2. **El canal de conducción (área entre dos curvas):** el revestimiento queda entre i(x) = x²/4 y e(x) = 5x²/16 − 1. El espesor es i − e = 1 − x²/16, las caras se encuentran en x = ±4 y el concreto mide 16/3 m².
+3. **El camino de las torres (longitud de arco):** f(x) = (2/3)x^(3/2) en [0, 3]; f′ = √x, 1 + f′² = 1 + x y, con u = 1 + x, L = 14/3 (más que la línea recta, √21).
+4. **El cable entre torres (longitud de arco de un cable colgante):** f(x) = 10(e^(x/20) + e^(−x/20)) en [−20, 20]. El truco es que 1 + f′² = ¼(e^(x/20) + e^(−x/20))², así que cada vano mide 20(e − 1/e) ≈ 47,008 m.
+5. **Decisión apoyada en matemáticas:** ¿cuántos metros enteros de cable se piden para los 3 vanos? Se necesitan 60(e − 1/e) ≈ 141,02 m, así que lo óptimo son **142 m** (+150 de reputación). Si falta cable hay un pedido urgente de $3 M más $0,5 M por metro faltante (pedir los 120 m de la distancia entre torres cuesta $13,5 M); si sobra, cada metro de más cuesta $0,2 M.
+6. **Interventoría:** liquida el pedido, compara el cable con la distancia en línea recta y sella la fase completada.
+
+Las diapositivas del Tema 6 presentan las tres herramientas (área bajo la curva, área entre curvas y longitud de arco, con el ejemplo del cable suspendido); los ejercicios se diseñaron para la historia de la represa.
 
 ## Cómo agregar un capítulo
 

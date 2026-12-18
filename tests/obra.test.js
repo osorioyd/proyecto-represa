@@ -139,3 +139,19 @@ test('los cimientos se construyen en orden: excavación, instrumentos, armadura 
   assert.ok(!partesVisibles(3).includes('muro'), 'el muro empieza a subir en la fase 4');
   assert.ok(partesNuevas(4).includes('muro'));
 });
+
+test('el embalse y la línea se construyen en orden: muro, canal, torres y cable (una pieza por misión)', () => {
+  assert.deepEqual(partesNuevas(4), ['muro', 'canal', 'torres', 'cable']);
+  assert.deepEqual(piezasReveladas(4, 0, 1 / 4), ['muro']);
+  assert.deepEqual(piezasReveladas(4, 1 / 4, 2 / 4), ['canal']);
+  assert.deepEqual(piezasReveladas(4, 2 / 4, 3 / 4), ['torres']);
+  assert.deepEqual(piezasReveladas(4, 3 / 4, 1), ['cable']);
+  assert.ok(partesVisibles(ETAPA_FINAL).includes('canal'), 'el canal lleva el agua al tanque de carga para siempre');
+});
+
+test('la excavadora termina su trabajo con los cimientos: ya no aparece al empezar el capítulo 4', () => {
+  assert.ok(estadoObra(3, 1).partes.includes('excavacion'), 'excava mientras se hacen los cimientos');
+  assert.ok(!estadoObra(4, 0).partes.includes('excavacion'), 'no aparece al empezar el embalse');
+  assert.ok(!estadoObra(4, 0.5).partes.includes('excavacion'));
+  assert.ok(!partesVisibles(5).includes('excavacion'));
+});

@@ -597,6 +597,40 @@ function crearMuro() {
   return g;
 }
 
+/** Canal de conducción: corre por la ladera, sobre el nivel final del embalse, hasta donde irá el tanque de carga. */
+const CANAL = { desdeX: -34, hastaX: -7, z: 24.5, tramo: 1.8, ancho: 3, alto: 1.3, grosor: 0.3 };
+
+function tramoDeCanal(x, materiales) {
+  const { z, tramo, ancho, alto, grosor } = CANAL;
+  const y = altura(x, z) + 0.2;
+  const tramoGrupo = new THREE.Group();
+  const fondo = malla(new THREE.BoxGeometry(tramo, grosor, ancho), materiales.concreto);
+  fondo.position.set(x, y, z);
+  tramoGrupo.add(fondo);
+  for (const lado of [-1, 1]) {
+    const pared = malla(new THREE.BoxGeometry(tramo, alto, grosor), materiales.concreto);
+    pared.position.set(x, y + alto / 2, z + lado * (ancho - grosor) / 2);
+    tramoGrupo.add(pared);
+  }
+  const agua = malla(new THREE.BoxGeometry(tramo, 0.12, ancho - 2 * grosor), materiales.agua, { sombra: false });
+  agua.position.set(x, y + alto * 0.55, z);
+  tramoGrupo.add(agua);
+  return tramoGrupo;
+}
+
+function crearCanal() {
+  const g = new THREE.Group();
+  const materiales = {
+    concreto: mat(COLORES.concreto),
+    agua: mat(COLORES.agua, { transparent: true, opacity: 0.85, roughness: 0.2 }),
+  };
+  for (let x = CANAL.desdeX; x <= CANAL.hastaX; x += CANAL.tramo) g.add(tramoDeCanal(x, materiales));
+  const bocatoma = malla(new THREE.BoxGeometry(2.4, 2.6, 4), mat(COLORES.concretoOscuro));
+  bocatoma.position.set(CANAL.desdeX - 1.8, altura(CANAL.desdeX, CANAL.z) + 1, CANAL.z);
+  g.add(bocatoma);
+  return g;
+}
+
 function crearCompuertas() {
   const g = new THREE.Group();
   for (const z of [-7, 0, 7]) {
@@ -798,6 +832,7 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     armadura: crearArmadura(),
     cimientos: crearCimientos(),
     muro: crearMuro(),
+    canal: crearCanal(),
     torres: crearTorres(),
     cable: crearCable(),
     tanque: crearTanque(),
