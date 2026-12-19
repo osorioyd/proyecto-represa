@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearEstado, FONDO_INICIAL, estrellasPorPerdidas } from '../js/core/estado.js';
+import { crearEstado, FONDO_INICIAL } from '../js/core/estado.js';
 
 const almacenFalso = () => {
   const datos = new Map();
@@ -58,14 +58,6 @@ test('reiniciar vuelve al estado inicial', () => {
   assert.deepEqual(e.capitulos, {});
 });
 
-test('estrellasPorPerdidas: 3★ hasta 8 M, 2★ hasta 18 M, 1★ por encima', () => {
-  assert.equal(estrellasPorPerdidas(0), 3);
-  assert.equal(estrellasPorPerdidas(8), 3);
-  assert.equal(estrellasPorPerdidas(8.1), 2);
-  assert.equal(estrellasPorPerdidas(18), 2);
-  assert.equal(estrellasPorPerdidas(30), 1);
-});
-
 test('el progreso de un capítulo en curso se guarda pregunta por pregunta y sobrevive a recargar', () => {
   const almacen = almacenFalso();
   const e = crearEstado(almacen);
@@ -115,4 +107,87 @@ test('un progreso en curso dañado en el almacenamiento no impide jugar el capí
     memoria.guardar('cap1-dx', { terminada: true });
     assert.deepEqual(memoria.leer('cap1-dx'), { terminada: true }, JSON.stringify(enCurso));
   }
+});
+
+test('el perfil empieza vacío: sin insignias, sin racha y sin nombre', () => {
+  const e = crearEstado(almacenFalso());
+  assert.deepEqual(e.perfil, { logros: {}, mejorRacha: 0, nombre: '' });
+});
+
+test('desbloquear insignias guarda la fecha, solo devuelve las nuevas y sobrevive a recargar', () => {
+  const almacen = almacenFalso();
+  const e = crearEstado(almacen);
+  assert.deepEqual(e.desbloquearLogros(['primera-fase', 'en-racha']), ['primera-fase', 'en-racha']);
+  assert.deepEqual(e.desbloquearLogros(['primera-fase', 'imparable']), ['imparable']);
+  const recargado = crearEstado(almacen);
+  assert.deepEqual(Object.keys(recargado.perfil.logros).sort(), ['en-racha', 'imparable', 'primera-fase']);
+  assert.match(recargado.perfil.logros['primera-fase'], /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('la mejor racha solo sube', () => {
+  const e = crearEstado(almacenFalso());
+  e.anotarRacha(4);
+  e.anotarRacha(2);
+  assert.equal(e.perfil.mejorRacha, 4);
+  e.anotarRacha(7);
+  assert.equal(e.perfil.mejorRacha, 7);
+});
+
+test('el nombre del certificado se guarda limpio y con máximo 40 caracteres', () => {
+  const almacen = almacenFalso();
+  crearEstado(almacen).ponerNombre('   Ana   María  ');
+  assert.equal(crearEstado(almacen).perfil.nombre, 'Ana María');
+  const e = crearEstado(almacen);
+  e.ponerNombre('x'.repeat(60));
+  assert.equal(e.perfil.nombre.length, 40);
+});
+
+test('reiniciar la partida conserva el perfil (insignias, mejor racha y nombre)', () => {
+  const e = crearEstado(almacenFalso());
+  e.desbloquearLogros(['primera-fase']);
+  e.anotarRacha(5);
+  e.ponerNombre('Ana');
+  e.gastar(20, 'x', 'cap1');
+  e.reiniciar();
+  assert.equal(e.fondo, FONDO_INICIAL);
+  assert.deepEqual(Object.keys(e.perfil.logros), ['primera-fase']);
+  assert.equal(e.perfil.mejorRacha, 5);
+  assert.equal(e.perfil.nombre, 'Ana');
+});
+
+test('una partida guardada sin perfil, o con un perfil dañado, se carga con un perfil válido', () => {
+  const sinPerfil = almacenFalso();
+  sinPerfil.setItem('represa.v1', JSON.stringify({ fondo: 80, reputacion: 900, capitulos: { cap1: { estrellas: 2 } }, bitacora: [] }));
+  const e = crearEstado(sinPerfil);
+  assert.equal(e.fondo, 80);
+  assert.deepEqual(e.perfil, { logros: {}, mejorRacha: 0, nombre: '' });
+
+  const danado = almacenFalso();
+  danado.setItem('represa.v1', JSON.stringify({ fondo: 80, reputacion: 0, perfil: { logros: ['x'], mejorRacha: 'mucho', nombre: 42 } }));
+  assert.deepEqual(crearEstado(danado).perfil, { logros: {}, mejorRacha: 0, nombre: '' });
+
+  const mixto = almacenFalso();
+  mixto.setItem('represa.v1', JSON.stringify({ fondo: 80, reputacion: 0, perfil: { logros: { a: '2026-12-19', b: 3 }, mejorRacha: 6, nombre: 'Leo' } }));
+  assert.deepEqual(crearEstado(mixto).perfil, { logros: { a: '2026-12-19' }, mejorRacha: 6, nombre: 'Leo' });
+});
+
+test('una bitácora o unos capítulos dañados se limpian al cargar sin perder lo válido', () => {
+  const almacen = almacenFalso();
+  almacen.setItem('represa.v1', JSON.stringify({
+    fondo: 70, reputacion: 500, capitulos: { cap1: { estrellas: 2 }, cap2: null, cap3: 'x' }, bitacora: [null, 'x', { tipo: 'gasto', monto: 3 }],
+  }));
+  const e = crearEstado(almacen);
+  assert.deepEqual(Object.keys(e.capitulos), ['cap1']);
+  assert.deepEqual(e.bitacora, [{ tipo: 'gasto', monto: 3 }]);
+  const sinListas = almacenFalso();
+  sinListas.setItem('represa.v1', JSON.stringify({ fondo: 70, reputacion: 0, capitulos: [], bitacora: 'texto' }));
+  const e2 = crearEstado(sinListas);
+  assert.deepEqual(e2.capitulos, {});
+  assert.deepEqual(e2.bitacora, []);
+});
+
+test('el nombre recortado a 40 caracteres no termina en espacio', () => {
+  const e = crearEstado(almacenFalso());
+  e.ponerNombre(`${'a'.repeat(39)} bcd`);
+  assert.equal(e.perfil.nombre, 'a'.repeat(39));
 });

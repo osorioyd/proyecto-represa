@@ -4,20 +4,35 @@
 export const FONDO_INICIAL = 100; // millones de pesos (M COP)
 const CLAVE = 'represa.v1';
 
-/** Estrellas de un capítulo según las pérdidas evitables (M COP). */
-export function estrellasPorPerdidas(perdidas) {
-  if (perdidas <= 8) return 3;
-  if (perdidas <= 18) return 2;
-  return 1;
-}
+const LARGO_MAXIMO_NOMBRE = 40;
 
-function inicial() {
+/** Perfil del jugador: insignias ({ id: fecha }), mejor racha y nombre para el certificado. Sobrevive a reiniciar. */
+const perfilInicial = () => ({ logros: {}, mejorRacha: 0, nombre: '' });
+
+function inicial(perfil = perfilInicial()) {
   // enCurso: progreso parcial de cada capítulo empezado y no terminado (preguntas y decisiones).
-  return { fondo: FONDO_INICIAL, reputacion: 0, capitulos: {}, bitacora: [], enCurso: {} };
+  return { fondo: FONDO_INICIAL, reputacion: 0, capitulos: {}, bitacora: [], enCurso: {}, perfil };
 }
 
 const esObjeto = (valor) => typeof valor === 'object' && valor !== null && !Array.isArray(valor);
 const esProgresoValido = (enCurso) => esObjeto(enCurso) && esObjeto(enCurso.inicio) && esObjeto(enCurso.registros);
+const limpiarNombre = (nombre) => nombre.trim().replace(/\s+/g, ' ').slice(0, LARGO_MAXIMO_NOMBRE).trim();
+const soloObjetos = (lista) => (Array.isArray(lista) ? lista.filter(esObjeto) : []);
+const capitulosValidos = (capitulos) => (esObjeto(capitulos)
+  ? Object.fromEntries(Object.entries(capitulos).filter(([, resumen]) => esObjeto(resumen)))
+  : {});
+const fechaDeHoy = () => new Date().toISOString().slice(0, 10);
+
+/** Un perfil guardado por una versión anterior, o dañado, se convierte en uno válido sin perder lo rescatable. */
+function sanearPerfil(perfil) {
+  if (!esObjeto(perfil)) return perfilInicial();
+  const logros = esObjeto(perfil.logros)
+    ? Object.fromEntries(Object.entries(perfil.logros).filter(([, fecha]) => typeof fecha === 'string'))
+    : {};
+  const mejorRacha = Number.isFinite(perfil.mejorRacha) && perfil.mejorRacha > 0 ? Math.floor(perfil.mejorRacha) : 0;
+  const nombre = typeof perfil.nombre === 'string' ? limpiarNombre(perfil.nombre) : '';
+  return { logros, mejorRacha, nombre };
+}
 
 function leer(almacen) {
   try {
@@ -26,7 +41,14 @@ function leer(almacen) {
     const datos = JSON.parse(crudo);
     if (typeof datos.fondo !== 'number' || typeof datos.reputacion !== 'number') return inicial();
     const enCurso = esObjeto(datos.enCurso) ? datos.enCurso : {}; // un progreso dañado no bloquea la partida
-    return { ...inicial(), ...datos, enCurso };
+    return {
+      ...inicial(),
+      ...datos,
+      capitulos: capitulosValidos(datos.capitulos),
+      bitacora: soloObjetos(datos.bitacora),
+      enCurso,
+      perfil: sanearPerfil(datos.perfil),
+    };
   } catch {
     return inicial();
   }
@@ -51,6 +73,31 @@ export function crearEstado(almacen) {
     get capitulos() { return datos.capitulos; },
     get bitacora() { return datos.bitacora; },
     get enQuiebra() { return datos.fondo <= 0; },
+    get perfil() {
+      const { logros, mejorRacha, nombre } = datos.perfil;
+      return { logros: { ...logros }, mejorRacha, nombre };
+    },
+
+    /** Registra las insignias que aún no tenía y devuelve solo esas. */
+    desbloquearLogros(ids) {
+      const nuevas = ids.filter((id) => !datos.perfil.logros[id]);
+      if (nuevas.length === 0) return [];
+      const fecha = fechaDeHoy();
+      nuevas.forEach((id) => { datos.perfil.logros[id] = fecha; });
+      guardar();
+      return nuevas;
+    },
+
+    anotarRacha(racha) {
+      if (racha <= datos.perfil.mejorRacha) return;
+      datos.perfil.mejorRacha = racha;
+      guardar();
+    },
+
+    ponerNombre(nombre) {
+      datos.perfil.nombre = limpiarNombre(String(nombre ?? ''));
+      guardar();
+    },
 
     /** Descuenta dinero del fondo. Nunca baja de 0. */
     gastar(monto, motivo, capitulo) {
@@ -96,7 +143,7 @@ export function crearEstado(almacen) {
     },
 
     reiniciar() {
-      datos = inicial();
+      datos = inicial(datos.perfil); // las insignias son del jugador, no de la partida
       guardar();
     },
 

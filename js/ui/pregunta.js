@@ -1,8 +1,11 @@
 // Motor de preguntas reutilizable para TODOS los capítulos.
-// Maneja intentos, pistas, cobros al fondo, reputación y la vista previa de fórmulas.
+// Maneja intentos, pistas, cobros al fondo, reputación (con la racha) y la vista previa de fórmulas.
 
 import { el, tex, millones } from './dom.js';
 import { normalizarExpresion } from '../core/respuestas.js';
+import { aplicarRacha, multiplicadorRacha, siguienteRacha, MOTIVO_PISTA } from '../core/recompensas.js';
+import { leerRacha, cambiarRacha } from './racha.js';
+import { sonar, SONIDO } from './sonido.js';
 
 export const COSTO_ERROR = 3; // M COP por respuesta incorrecta (revisión técnica)
 export const COSTO_PISTA = 1.5; // M COP por pista
@@ -27,7 +30,7 @@ const MENSAJES = {
  * @param {string} [cfg.prefijo]    LaTeX que antecede al campo, p. ej. 'Δx ='
  * @param {Node|string} cfg.pista
  * @param {Node|string} cfg.solucion   explicación mostrada al resolver o agotar intentos
- * @param {object} ctx  { estado, capitulo, math, memoria? }
+ * @param {object} ctx  { estado, capitulo, math, memoria?, practica? }
  *   memoria: { leer(id), guardar(id, registro) } del capítulo en curso. Con ella la pregunta recuerda
  *   intentos, pista, respuesta y resultado; al volver se muestra como quedó, sin cobrar ni sumar otra vez.
  * @param {(r:{acierto:boolean, intentos:number, restaurada:boolean}) => void} alTerminar
@@ -70,9 +73,11 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     retro.textContent = texto;
   }
 
-  const textoAcierto = (puntos) => (practica
-    ? '¡Correcto! En práctica no se suma reputación.'
-    : `¡Correcto! +${puntos} de reputación.`);
+  function textoAcierto(puntos, racha) {
+    const multiplicador = multiplicadorRacha(racha);
+    const bono = multiplicador > 1 ? ` (racha ×${multiplicador.toLocaleString('es-CO')})` : '';
+    return practica ? `¡Correcto!${bono} En práctica no se suma reputación.` : `¡Correcto! +${puntos} de reputación${bono}.`;
+  }
 
   function textoError(quedan) {
     if (quedan === 0) return `${MENSAJES['no-coincide']} Se agotaron los intentos${practica ? '.' : ` (−${millones(COSTO_ERROR)}).`}`;
@@ -171,7 +176,8 @@ export function crearPregunta(cfg, ctx, alTerminar) {
 
   function mostrarPista() {
     if (!zonaPista.hidden || terminada) return;
-    estado.gastar(COSTO_PISTA, `Pista: ${cfg.id}`, capitulo);
+    estado.gastar(COSTO_PISTA, `${MOTIVO_PISTA}: ${cfg.id}`, capitulo);
+    cambiarRacha(memoria, estado, 0); // pedir ayuda corta la racha
     revelarPista();
     recordar();
   }
@@ -206,13 +212,19 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     contadorIntentos.textContent = `Intentos: ${intentos}/${INTENTOS_MAX}`;
     recordar();
     if (res.ok) {
-      const puntos = intentos === 1 ? REP_PRIMER_INTENTO : REP_CON_REINTENTOS;
+      const rachaAnterior = leerRacha(memoria);
+      const racha = siguienteRacha(rachaAnterior, { acierto: true, intentos, pista: !zonaPista.hidden });
+      const puntos = aplicarRacha(intentos === 1 ? REP_PRIMER_INTENTO : REP_CON_REINTENTOS, racha);
       estado.ganarReputacion(puntos, `Acierto: ${cfg.id}`, capitulo);
-      mostrarResultado('retro-ok', textoAcierto(puntos));
+      cambiarRacha(memoria, estado, racha);
+      sonar(multiplicadorRacha(racha) > multiplicadorRacha(rachaAnterior) ? SONIDO.RACHA : SONIDO.ACIERTO);
+      mostrarResultado('retro-ok', textoAcierto(puntos, racha));
       cerrar(true);
       return;
     }
     estado.gastar(COSTO_ERROR, `Revisión técnica: ${cfg.id}`, capitulo);
+    cambiarRacha(memoria, estado, 0);
+    sonar(SONIDO.ERROR);
     reiniciarAnimacion(formulario, 'sacudir');
     mostrarResultado('retro-error', textoError(INTENTOS_MAX - intentos));
     if (intentos >= INTENTOS_MAX) cerrar(false);

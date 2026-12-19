@@ -8,6 +8,7 @@ import {
   COSTO_MEDICION,
   PRECIO_HECTAREA,
   puntoDeMuestraTex,
+  esMedicionOptima,
 } from '../js/capitulos/cap1-topografia/logica.js';
 
 test('el área exacta del terreno coincide con la suma de Riemann para n grande', () => {
@@ -57,4 +58,10 @@ test('la fórmula de Riemann muestra el punto de muestra de cada método', () =>
   assert.equal(puntoDeMuestraTex('derecha'), 'x_i');
   assert.equal(puntoDeMuestraTex('medio'), '\\bar{x}_i');
   assert.throws(() => puntoDeMuestraTex('trapecio'), RangeError);
+});
+
+test('la medición es óptima si cuesta a lo sumo $1 M más que la mejor posible', () => {
+  assert.equal(esMedicionOptima({ total: 5 }, { total: 4.2 }), true);
+  assert.equal(esMedicionOptima({ total: 5.2 }, { total: 4.2 }), true);
+  assert.equal(esMedicionOptima({ total: 5.3 }, { total: 4.2 }), false);
 });

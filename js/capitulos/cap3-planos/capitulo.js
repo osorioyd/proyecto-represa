@@ -8,8 +8,7 @@
 import { el, tex, parrafo, millones, numero, numeroTex } from '../../ui/dom.js';
 import { crearGrafica } from '../../ui/grafica.js';
 import { verificarValor, verificarAntiderivada, verificarEquivalencia } from '../../core/respuestas.js';
-import { estrellasPorPerdidas } from '../../core/estado.js';
-import { encabezadoMision, reglasGenerales, estrellasNodo, faseCompletada, encadenarPreguntas } from '../../ui/mision.js';
+import { encabezadoMision, reglasGenerales, estrellasNodo, faseCompletada, encadenarPreguntas, cerrarFase, objetivosNodo } from '../../ui/mision.js';
 import {
   PERFIL,
   NIVEL,
@@ -364,10 +363,9 @@ export default {
       const repDecision = reputacionNivel(liq);
       if (repDecision > 0) estado.ganarReputacion(repDecision, 'Nivel de plataforma en equilibrio', CAP);
 
-      const perdidas = Math.round((fondoAlInicio - estado.fondo) * 100) / 100;
-      const estrellas = estrellasPorPerdidas(perdidas);
-      const repGanada = estado.reputacion - repAlInicio;
-      estado.completarCapitulo(CAP, { estrellas, perdidas, reputacion: repGanada, aciertos, preguntas });
+      const { perdidas, estrellas, reputacion: repGanada, cumplidos } = cerrarFase(estado, CAP, {
+        fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima: liq.esOptimo,
+      });
 
       const equilibrio = nivelEquilibrio();
       const grafica = graficaDelPerfil('Nivel elegido sobre el perfil del lecho');
@@ -391,6 +389,7 @@ export default {
               ),
             ),
             estrellasNodo(estrellas, { animar: true }),
+            objetivosNodo(cumplidos),
           ),
         ),
         el('div', { class: 'analisis' },

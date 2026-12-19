@@ -41,6 +41,13 @@ export function liquidarMedicion({ estimado, n }) {
   return { errorHa, costoMediciones, penalizacion, total: costoMediciones + penalizacion, tipo };
 }
 
+/** M COP por encima de la mejor medición posible que aún cuentan como decisión óptima. */
+const TOLERANCIA_MEDICION_OPTIMA = 1;
+const MARGEN_REDONDEO = 1e-9;
+
+/** La medición es óptima si su costo total queda, a lo sumo, $1 M por encima de la mejor medición posible. */
+export const esMedicionOptima = (liq, mejor) => liq.total - mejor.total <= TOLERANCIA_MEDICION_OPTIMA + MARGEN_REDONDEO;
+
 /** Reputación de la misión 1: 250 puntos menos 10 por cada millón gastado. */
 export function reputacionMedicion(totalGastado) {
   return Math.max(0, 250 - Math.round(totalGastado * 10));

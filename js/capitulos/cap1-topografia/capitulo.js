@@ -9,8 +9,7 @@ import { crearGrafica } from '../../ui/grafica.js';
 import { crearPregunta } from '../../ui/pregunta.js';
 import { METODOS, rectangulos, sumaRiemann, paso } from '../../core/riemann.js';
 import { verificarNumero, verificarEquivalencia, verificarAntiderivada } from '../../core/respuestas.js';
-import { estrellasPorPerdidas } from '../../core/estado.js';
-import { encabezadoMision, reglasGenerales, estrellasNodo, faseCompletada } from '../../ui/mision.js';
+import { encabezadoMision, reglasGenerales, estrellasNodo, faseCompletada, cerrarFase, objetivosNodo } from '../../ui/mision.js';
 import {
   TERRENO,
   SECTOR,
@@ -19,6 +18,7 @@ import {
   N_MAX,
   liquidarMedicion,
   puntoDeMuestraTex,
+  esMedicionOptima,
   reputacionMedicion,
 } from './logica.js';
 
@@ -298,10 +298,9 @@ export default {
         }
       }
 
-      const perdidas = Math.round((fondoAlInicio - estado.fondo) * 100) / 100;
-      const estrellas = estrellasPorPerdidas(perdidas);
-      const repGanada = estado.reputacion - repAlInicio;
-      estado.completarCapitulo(CAP, { estrellas, perdidas, reputacion: repGanada, aciertos, preguntas });
+      const { perdidas, estrellas, reputacion: repGanada, cumplidos } = cerrarFase(estado, CAP, {
+        fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima: esMedicionOptima(liq, mejor),
+      });
 
       const g = crearGrafica({ dominio: [0, 4.25], rango: [0, 7], etiquetaX: 'x (hm)', etiquetaY: 'y (hm)', descripcion: 'Comparación entre lo declarado y el área exacta' });
       g.rectangulos(rectangulos(TERRENO.f, TERRENO.a, TERRENO.b, declaracion.n, declaracion.metodo), { clase: 'g-rect g-rect-tenue' });
@@ -331,6 +330,7 @@ export default {
               ),
             ),
             estrellasNodo(estrellas, { animar: true }),
+            objetivosNodo(cumplidos),
           ),
         ),
         el('div', { class: 'analisis' },

@@ -5,6 +5,7 @@
 import { el } from './dom.js';
 import { mostrarAviso } from './aviso.js';
 import { ETAPAS, DESCRIPCION_PIEZA, piezasReveladas, porcentajeObra } from '../core/obra.js';
+import { sonar, SONIDO } from './sonido.js';
 
 const CONSULTA_ESCRITORIO = '(min-width: 980px)';
 const formatoPorcentaje = (valor) => `${Math.round(valor)} %`;
@@ -105,6 +106,7 @@ export function crearPanelObra({ montarObra }, { etapa, misiones }) {
     obra?.ponerAvance(etapa, fraccion(), { animar: !silencioso });
     if (silencioso) return;
     celebrar();
+    sonar(SONIDO.PIEZA);
     mostrarAviso({
       titulo: `Misión ${indice + 1} completada · obra al ${formatoPorcentaje(porcentajeObra(etapa, fraccion()))}`,
       texto,
