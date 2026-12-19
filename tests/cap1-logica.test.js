@@ -7,6 +7,7 @@ import {
   reputacionMedicion,
   COSTO_MEDICION,
   PRECIO_HECTAREA,
+  puntoDeMuestraTex,
 } from '../js/capitulos/cap1-topografia/logica.js';
 
 test('el área exacta del terreno coincide con la suma de Riemann para n grande', () => {
@@ -49,4 +50,11 @@ test('reputacionMedicion premia gastar poco y nunca es negativa', () => {
   assert.equal(reputacionMedicion(0), 250);
   assert.equal(reputacionMedicion(3.3), 217);
   assert.equal(reputacionMedicion(100), 0);
+});
+
+test('la fórmula de Riemann muestra el punto de muestra de cada método', () => {
+  assert.equal(puntoDeMuestraTex('izquierda'), 'x_{i-1}');
+  assert.equal(puntoDeMuestraTex('derecha'), 'x_i');
+  assert.equal(puntoDeMuestraTex('medio'), '\\bar{x}_i');
+  assert.throws(() => puntoDeMuestraTex('trapecio'), RangeError);
 });

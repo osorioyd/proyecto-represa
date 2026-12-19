@@ -36,13 +36,37 @@ const suave = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Altura del terreno: valle en V suave a lo largo del río (eje x) con cauce en z ≈ 0. */
-export function altura(x, z) {
+/** Relieve natural: valle en V suave a lo largo del río (eje x) con cauce en z ≈ 0. */
+function alturaNatural(x, z) {
   const az = Math.abs(z);
   let h = 26 * suave(5, 36, az) + 14 * suave(70, 150, az); // valle + cordillera al fondo
   h += 2.2 * Math.sin(0.09 * x + 0.4) * suave(8, 30, az);
   h += 1.3 * Math.sin(0.21 * z + 0.13 * x) * suave(6, 20, az);
   if (az < 4.5) h -= 2 * (1 - (az / 4.5) ** 2);
+  return h;
+}
+
+/**
+ * Explanaciones: terrazas planas donde se asienta el pueblo, para que calles, plaza y casas queden a nivel.
+ * Fuera del rectángulo el terreno vuelve a su relieve natural a lo largo de `borde` metros de talud.
+ */
+const EXPLANACIONES = [
+  // Terraza principal junto al río: calle del río, plaza, calle alta, iglesia y la línea eléctrica.
+  { x0: 27, x1: 80, z0: 6.5, z1: 33, nivel: 1.6, borde: { oeste: 3, este: 4, sur: 2.5, norte: 10 } },
+  // Barrio al otro lado del puente.
+  { x0: 32, x1: 76, z0: -16, z1: -6.5, nivel: 1.3, borde: { oeste: 4, este: 4, sur: 5, norte: 2.5 } },
+];
+
+/** 1 dentro de [desde, hasta]; baja suavemente a 0 en `antes` metros por debajo y `despues` metros por encima. */
+const pesoEnTramo = (v, desde, hasta, antes, despues) => suave(desde - antes, desde, v) * (1 - suave(hasta, hasta + despues, v));
+
+/** Altura del terreno: el relieve natural con el pueblo explanado. */
+export function altura(x, z) {
+  let h = alturaNatural(x, z);
+  for (const { x0, x1, z0, z1, nivel, borde } of EXPLANACIONES) {
+    const peso = pesoEnTramo(x, x0, x1, borde.oeste, borde.este) * pesoEnTramo(z, z0, z1, borde.sur, borde.norte);
+    if (peso > 0) h += (nivel - h) * peso;
+  }
   return h;
 }
 
@@ -163,6 +187,14 @@ const COLORES_PUEBLO = {
 
 const elegir = (lista, rand) => lista[Math.floor(rand() * lista.length)];
 
+/** Alturas del terreno en las esquinas y el centro de un rectángulo (para apoyar edificios en ladera). */
+function alturasBajo(x, z, ancho, fondo) {
+  const puntos = [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]];
+  return puntos.map(([sx, sz]) => altura(x + (sx * ancho) / 2, z + (sz * fondo) / 2));
+}
+const cotaMinimaBajo = (...rect) => Math.min(...alturasBajo(...rect));
+const cotaMaximaBajo = (...rect) => Math.max(...alturasBajo(...rect));
+
 /** Ajusta cada vértice de una superficie horizontal a la altura del terreno. */
 function pegarAlTerreno(geo) {
   const pos = geo.attributes.position;
@@ -190,19 +222,50 @@ function geometriaTejado(frente, fondo, alto) {
   return geo;
 }
 
-/** Ventanas y puerta en la fachada (z local positiva). Devuelve las posiciones locales de las ventanas. */
-function abrirFachada(casa, alto, materiales) {
-  const frente = CASA.fondo / 2 + 0.03;
-  const ventanas = [[-1.35, alto * 0.55], [1.35, alto * 0.55]];
-  for (const [x, y] of ventanas) {
-    const vidrio = malla(new THREE.BoxGeometry(0.9, 0.9, 0.06), materiales.vidrio, { sombra: false });
-    vidrio.position.set(x, y, frente);
-    casa.add(vidrio);
+const VENTANA = { lado: 0.9, marco: 0.14, separacion: 1.35 };
+const PUERTA = { ancho: 0.95, alto: 1.9, marco: 0.12 };
+
+/** Ventana con marco y alféizar. `sentido` = +1 en la fachada delantera (z local positiva), −1 en la trasera. */
+function crearVentana(casa, x, y, cara, sentido, materiales, acento) {
+  const { lado, marco } = VENTANA;
+  const vidrio = malla(new THREE.BoxGeometry(lado, lado, 0.06), materiales.vidrio, { sombra: false });
+  vidrio.position.set(x, y, cara + sentido * 0.03);
+  const contorno = malla(new THREE.BoxGeometry(lado + 2 * marco, lado + 2 * marco, 0.05), acento, { sombra: false });
+  contorno.position.set(x, y, cara);
+  const alfeizar = malla(new THREE.BoxGeometry(lado + 0.4, 0.1, 0.24), acento, { sombra: false });
+  alfeizar.position.set(x, y - lado / 2 - marco, cara + sentido * 0.1);
+  casa.add(contorno, vidrio, alfeizar);
+}
+
+/** Puerta con marco, escalón y un pequeño alero encima. */
+function crearPuerta(casa, cara, materiales, acento) {
+  const { ancho, alto, marco } = PUERTA;
+  const contorno = malla(new THREE.BoxGeometry(ancho + 2 * marco, alto + marco, 0.05), acento, { sombra: false });
+  contorno.position.set(0, (alto + marco) / 2, cara);
+  const hoja = malla(new THREE.BoxGeometry(ancho, alto, 0.06), materiales.puerta, { sombra: false });
+  hoja.position.set(0, alto / 2, cara + 0.03);
+  const escalon = malla(new THREE.BoxGeometry(ancho + 0.5, 0.2, 0.5), materiales.piedra, { sombra: false });
+  escalon.position.set(0, 0.1, cara + 0.25);
+  const alero = malla(new THREE.BoxGeometry(ancho + 0.7, 0.1, 0.6), materiales.puerta);
+  alero.position.set(0, alto + 0.35, cara + 0.3);
+  alero.rotation.x = 0.18;
+  casa.add(contorno, hoja, escalon, alero);
+}
+
+/**
+ * Fachadas de la casa: adelante dos ventanas y la puerta; atrás dos ventanas.
+ * Marcos y alféizares van del color del zócalo, como en los pueblos de la región.
+ * Devuelve las posiciones locales de las ventanas delanteras (se encienden al inaugurar).
+ */
+function abrirFachada(casa, alto, materiales, acento) {
+  const cara = CASA.fondo / 2 + 0.03;
+  const y = alto * 0.55;
+  const columnas = [-VENTANA.separacion, VENTANA.separacion];
+  for (const sentido of [1, -1]) {
+    for (const x of columnas) crearVentana(casa, x, y, sentido * cara, sentido, materiales, acento);
   }
-  const puerta = malla(new THREE.BoxGeometry(0.95, 1.9, 0.06), materiales.puerta, { sombra: false });
-  puerta.position.set(0, 0.95, frente);
-  casa.add(puerta);
-  return ventanas.map(([x, y]) => new THREE.Vector3(x, y, frente + 0.04));
+  crearPuerta(casa, cara, materiales, acento);
+  return columnas.map((x) => new THREE.Vector3(x, y, cara + 0.07));
 }
 
 function crearCasa(x, z, mira, rand, materiales) {
@@ -212,12 +275,13 @@ function crearCasa(x, z, mira, rand, materiales) {
   casa.rotation.y = mira > 0 ? 0 : Math.PI;
   const cuerpo = malla(new THREE.BoxGeometry(CASA.frente, alto + CIMIENTO, CASA.fondo), mat(elegir(COLORES_PUEBLO.fachada, rand)));
   cuerpo.position.y = (alto - CIMIENTO) / 2;
-  const zocalo = malla(new THREE.BoxGeometry(CASA.frente + 0.06, 0.7, CASA.fondo + 0.06), mat(elegir(COLORES_PUEBLO.zocalo, rand)), { sombra: false });
+  const acento = mat(elegir(COLORES_PUEBLO.zocalo, rand));
+  const zocalo = malla(new THREE.BoxGeometry(CASA.frente + 0.06, 0.7, CASA.fondo + 0.06), acento, { sombra: false });
   zocalo.position.y = 0.35;
   const tejado = malla(materiales.geoTejado, mat(elegir(COLORES_PUEBLO.teja, rand)));
   tejado.position.y = alto;
   casa.add(cuerpo, zocalo, tejado);
-  const ventanas = abrirFachada(casa, alto, materiales);
+  const ventanas = abrirFachada(casa, alto, materiales, acento);
   casa.updateMatrix();
   return { casa, ventanas: ventanas.map((v) => v.applyMatrix4(casa.matrix)), rotacion: casa.rotation.y };
 }
@@ -287,7 +351,7 @@ function crearPlaza() {
 function crearPuente() {
   const { x, desdeZ, hastaZ, ancho } = PUENTE;
   const largo = hastaZ - desdeZ;
-  const y = Math.max(altura(x, desdeZ), altura(x, hastaZ)) + 0.5;
+  const y = Math.max(altura(x, desdeZ), altura(x, hastaZ)) + SOBRE_TERRENO - 0.25; // tablero al ras de las calles
   const puente = new THREE.Group();
   const concreto = mat(COLORES.concreto);
   const tablero = malla(new THREE.BoxGeometry(ancho, 0.5, largo), concreto);
@@ -326,6 +390,7 @@ function crearPueblo(rand) {
   const materiales = {
     vidrio: mat(COLORES_PUEBLO.vidrio),
     puerta: mat(COLORES_PUEBLO.puerta),
+    piedra: mat(COLORES_PUEBLO.sendero),
     geoTejado: geometriaTejado(CASA.frente + 0.5, CASA.fondo + 0.7, 1.5),
   };
   const materialCalle = mat(COLORES_PUEBLO.calle, { polygonOffset: true, polygonOffsetFactor: -1 });
@@ -405,21 +470,46 @@ function crearLindero() {
   return g;
 }
 
+const ESCALA_DRON = 3; // a la distancia del visor, un dron a escala real sería un punto
+const VELOCIDAD_HELICES = 18; // radianes por segundo
+
+/** Dron de topografía: cuerpo amarillo de obra, cuatro brazos con hélices que giran, patas y cámara. */
 function crearDron() {
   const g = new THREE.Group();
-  const cuerpo = malla(new THREE.BoxGeometry(1.6, 0.5, 1.6), mat('#28333b'));
-  g.add(cuerpo);
+  const modelo = new THREE.Group();
+  modelo.scale.setScalar(ESCALA_DRON);
+  g.add(modelo);
+  const oscuro = mat('#28333b');
+  const cuerpo = malla(new THREE.BoxGeometry(1.4, 0.45, 1.4), mat(COLORES.marca));
+  const tapa = malla(new THREE.BoxGeometry(0.9, 0.2, 0.9), oscuro);
+  tapa.position.y = 0.32;
+  modelo.add(cuerpo, tapa);
+  const helices = [];
   for (const [dx, dz] of [[1.2, 1.2], [-1.2, 1.2], [1.2, -1.2], [-1.2, -1.2]]) {
-    const brazo = malla(new THREE.CylinderGeometry(0.75, 0.75, 0.08, 12), mat('#9fb3bd', { transparent: true, opacity: 0.8 }));
-    brazo.position.set(dx, 0.35, dz);
-    g.add(brazo);
+    const brazo = malla(new THREE.BoxGeometry(Math.hypot(dx, dz), 0.14, 0.18), oscuro);
+    brazo.position.set(dx / 2, 0.1, dz / 2);
+    brazo.rotation.y = -Math.atan2(dz, dx);
+    const motor = malla(new THREE.CylinderGeometry(0.18, 0.18, 0.3, 10), oscuro);
+    motor.position.set(dx, 0.2, dz);
+    const helice = malla(new THREE.BoxGeometry(1.5, 0.04, 0.16), mat('#eef3f5'), { sombra: false });
+    helice.position.set(dx, 0.38, dz);
+    helices.push(helice);
+    modelo.add(brazo, motor, helice);
   }
-  const luz = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshStandardMaterial({ color: '#ff5a3c', emissive: '#ff5a3c' }));
-  luz.position.y = -0.35;
-  g.add(luz);
+  for (const dx of [-0.5, 0.5]) {
+    const pata = malla(new THREE.BoxGeometry(0.08, 0.08, 1.4), oscuro);
+    pata.position.set(dx, -0.45, 0);
+    modelo.add(pata);
+  }
+  const camara = malla(new THREE.SphereGeometry(0.22, 10, 8), oscuro);
+  camara.position.set(0, -0.32, 0.45);
+  const luz = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshStandardMaterial({ color: '#ff5a3c', emissive: '#ff5a3c' }));
+  luz.position.set(0, 0.1, -0.72);
+  modelo.add(camara, luz);
   g.userData.animar = (t) => {
-    g.position.set(Math.cos(t * 0.5) * 16, 20 + Math.sin(t * 1.3) * 0.8, Math.sin(t * 0.5) * 20);
+    g.position.set(Math.cos(t * 0.5) * 16, 22 + Math.sin(t * 1.3) * 0.8, Math.sin(t * 0.5) * 20);
     g.rotation.y = -t * 0.5;
+    helices.forEach((h, i) => { h.rotation.y = t * VELOCIDAD_HELICES * (i % 2 ? 1 : -1); });
   };
   return g;
 }
@@ -466,16 +556,17 @@ function crearTaller() {
   return g;
 }
 
+const GRUA = { x: 9, z: -11, alto: 32, radioGancho: 18, cableMaximo: 16, altoCarga: 1.2, holgura: 2 };
+
 function crearGrua() {
+  const { x, z, alto, radioGancho, cableMaximo, altoCarga, holgura } = GRUA;
   const g = new THREE.Group();
-  const x = 9;
-  const z = -11;
   const base = altura(x, z);
   const amarillo = mat(COLORES.marca);
-  const torre = malla(new THREE.BoxGeometry(1.3, 32, 1.3), amarillo);
-  torre.position.set(x, base + 16, z);
+  const torre = malla(new THREE.BoxGeometry(1.3, alto, 1.3), amarillo);
+  torre.position.set(x, base + alto / 2, z);
   const giro = new THREE.Group();
-  giro.position.set(x, base + 32, z);
+  giro.position.set(x, base + alto, z);
   const pluma = malla(new THREE.BoxGeometry(28, 0.9, 0.9), amarillo);
   pluma.position.x = 9;
   const contra = malla(new THREE.BoxGeometry(2.2, 1.6, 1.6), mat(COLORES.concretoOscuro));
@@ -483,14 +574,30 @@ function crearGrua() {
   const cabina = malla(new THREE.BoxGeometry(1.6, 1.4, 1.6), mat('#e8e2d4'));
   cabina.position.set(0.6, -1.2, 0);
   const cable = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(18, 0, 0), new THREE.Vector3(18, -16, 0)]),
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(radioGancho, 0, 0), new THREE.Vector3(radioGancho, -cableMaximo, 0)]),
     new THREE.LineBasicMaterial({ color: '#28333b' }),
   );
-  const carga = malla(new THREE.BoxGeometry(2, 1.2, 2), mat(COLORES.concreto));
-  carga.position.set(18, -16.6, 0);
+  const carga = malla(new THREE.BoxGeometry(2, altoCarga, 2), mat(COLORES.concreto));
   giro.add(pluma, contra, cabina, cable, carga);
   g.add(torre, giro);
-  g.userData.animar = (t) => { giro.rotation.y = Math.sin(t * 0.25) * 1.1 + 0.4; };
+
+  /** Largo del cable: el gancho sube la carga cuando la pluma pasa sobre terreno alto, para que nunca toque la loma. */
+  function largoDelCable(angulo) {
+    const xCarga = x + radioGancho * Math.cos(angulo);
+    const zCarga = z - radioGancho * Math.sin(angulo);
+    const libre = alto + base - altura(xCarga, zCarga) - altoCarga - holgura;
+    return Math.max(1, Math.min(cableMaximo, libre));
+  }
+
+  g.userData.animar = (t) => {
+    const angulo = Math.sin(t * 0.25) * 1.1 + 0.4;
+    giro.rotation.y = angulo;
+    const largo = largoDelCable(angulo);
+    cable.geometry.attributes.position.setY(1, -largo);
+    cable.geometry.attributes.position.needsUpdate = true;
+    carga.position.set(radioGancho, -largo - altoCarga / 2, 0);
+  };
+  g.userData.animar(0);
   return g;
 }
 
@@ -755,6 +862,11 @@ function crearCasaMaquinas() {
   const g = new THREE.Group();
   const cuerpo = malla(new THREE.BoxGeometry(14, 7, 9), mat('#e4e7e0'));
   cuerpo.position.set(x, y + 3.5, z);
+  // Cimentación hasta el punto más bajo bajo el edificio: su costado este queda en el talud del pueblo.
+  const fondoCimiento = cotaMinimaBajo(x, z, 14, 9) - 1;
+  const cimiento = malla(new THREE.BoxGeometry(14.2, y - fondoCimiento, 9.2), mat(COLORES.concretoOscuro));
+  cimiento.position.set(x, (y + fondoCimiento) / 2, z);
+  g.add(cimiento);
   const techo = malla(new THREE.BoxGeometry(15, 0.9, 10), mat('#5b4a63')); // contrasta con el río
   techo.position.set(x, y + 7.4, z);
   g.add(cuerpo, techo);
@@ -771,17 +883,12 @@ function crearCasaMaquinas() {
 }
 
 /** Subestación detrás de la casa de máquinas: eleva el voltaje antes de que la energía salga por la línea. */
-const SUBESTACION = { x: 24.5, z: 20.2, ancho: 6.4, fondo: 3.6, pedestal: 7 };
-
-function cotaSubestacion() {
-  const { x, z, ancho, fondo } = SUBESTACION;
-  const esquinas = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => altura(x + (sx * ancho) / 2, z + (sz * fondo) / 2));
-  return Math.max(...esquinas) + 0.2;
-}
+const SUBESTACION = { x: 22, z: 20.2, ancho: 6.4, fondo: 3.6 };
 
 function crearSubestacion() {
-  const { x, z, ancho, fondo, pedestal } = SUBESTACION;
-  const base = cotaSubestacion();
+  const { x, z, ancho, fondo } = SUBESTACION;
+  const base = cotaMaximaBajo(x, z, ancho, fondo) + 0.2;
+  const pedestal = base - cotaMinimaBajo(x, z, ancho, fondo) + 1; // el pedestal llega hasta el suelo en todas las esquinas
   const g = new THREE.Group();
   const losa = malla(new THREE.BoxGeometry(ancho, pedestal, fondo), mat(COLORES.concretoOscuro));
   losa.position.set(x, base - pedestal / 2, z);
@@ -862,6 +969,9 @@ function crearCable() {
 const PROFUNDIDAD_EMERGER = 30; // metros bajo su posición final
 const DURACION_EMERGER_S = 1.6;
 const ESCALONADO_EMERGER_S = 0.35; // retardo entre una pieza y la siguiente
+
+const HOLGURA_CAMARA = 6; // metros mínimos entre el terreno y la cámara (y su línea de vista)
+const MUESTRAS_LINEA_DE_VISTA = [0, 0.15, 0.3, 0.45, 0.6, 0.75]; // fracciones del camino de la cámara al punto de mira
 
 /** Vista aérea desde aguas abajo, relativa al punto de mira: se ven el pueblo, la casa de máquinas, el muro y el embalse. */
 const DIRECCION_VISOR = new THREE.Vector3(84, 86, 66);
@@ -1019,6 +1129,24 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     controles.update();
   }
 
+  /**
+   * Evita que la cámara atraviese el terreno: revisa la línea entre la cámara y el punto que mira
+   * y, si alguna loma la tapa, sube la cámara lo justo para despejarla.
+   */
+  function despejarVista() {
+    const desde = camara.position;
+    const hacia = controles.target;
+    let subir = 0;
+    for (const t of MUESTRAS_LINEA_DE_VISTA) {
+      const x = desde.x + (hacia.x - desde.x) * t;
+      const z = desde.z + (hacia.z - desde.z) * t;
+      const y = desde.y + (hacia.y - desde.y) * t;
+      const falta = altura(x, z) + HOLGURA_CAMARA - y;
+      if (falta > 0) subir = Math.max(subir, falta / (1 - t)); // subir la cámara Δ sube ese punto Δ·(1 − t)
+    }
+    if (subir > 0) desde.y += subir;
+  }
+
   // Fondo: la cámara oscila alrededor de la vista aérea desde aguas abajo.
   const ANG_FONDO = 0.62;
   function camaraFondo(t) {
@@ -1083,6 +1211,7 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     }
     if (controles) {
       controles.update();
+      despejarVista();
     } else if (!reducirMovimiento) {
       camaraFondo(reloj);
     }

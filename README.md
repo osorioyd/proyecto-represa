@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** versión 1.0. Los seis capítulos son jugables. Cada capítulo se desbloquea al terminar el anterior.
+**Estado:** versión 1.0.2. Los seis capítulos son jugables (incluye los ajustes de las dos rondas de feedback de QA). Cada capítulo se desbloquea al terminar el anterior.
 
 ## Cómo jugarlo
 

@@ -5,6 +5,15 @@ export const PRECIO_HECTAREA = 12; // M COP por hectárea de diferencia mal decl
 export const COSTO_MEDICION = 0.4; // M COP por cada franja medida con el dron
 export const N_MAX = 40;
 
+/** Punto donde se mide la altura de la franja i: extremo izquierdo x_{i−1}, derecho x_i o punto medio x̄_i. */
+const PUNTO_DE_MUESTRA_TEX = Object.freeze({ izquierda: 'x_{i-1}', derecha: 'x_i', medio: '\\bar{x}_i' });
+
+export function puntoDeMuestraTex(metodo) {
+  const punto = PUNTO_DE_MUESTRA_TEX[metodo];
+  if (!punto) throw new RangeError(`Método de Riemann desconocido: ${metodo}`);
+  return punto;
+}
+
 /** Perfil de la ladera sobre el río: f(x) = −x³/4 + x² + x + 1 en [0, 4] hm. */
 export const TERRENO = {
   a: 0,

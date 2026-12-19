@@ -4,7 +4,7 @@
 // Misión 3: escriturar el área exacta con antiderivada + TFC.
 // Liquidación: la notaría cobra la diferencia entre lo declarado y el área exacta.
 
-import { el, tex, parrafo, millones, numero } from '../../ui/dom.js';
+import { el, tex, parrafo, millones, numero, numeroTex } from '../../ui/dom.js';
 import { crearGrafica } from '../../ui/grafica.js';
 import { crearPregunta } from '../../ui/pregunta.js';
 import { METODOS, rectangulos, sumaRiemann, paso } from '../../core/riemann.js';
@@ -18,6 +18,7 @@ import {
   PRECIO_HECTAREA,
   N_MAX,
   liquidarMedicion,
+  puntoDeMuestraTex,
   reputacionMedicion,
 } from './logica.js';
 
@@ -117,7 +118,7 @@ export default {
         el('div', { class: 'fila-deslizador' }, deslizador, salidaN),
       ),
       el('div', { class: 'control' },
-        el('span', { class: 'control-etiqueta' }, 'Punto de muestra ', tex('x_i')),
+        el('span', { class: 'control-etiqueta' }, 'Punto de muestra'),
         el('div', { class: 'segmentado', role: 'group', 'aria-label': 'Método' }, botonesMetodo),
       ),
       el('dl', { class: 'lecturas' },
@@ -140,7 +141,7 @@ export default {
       lecturaDx.textContent = `${numero(paso(TERRENO.a, TERRENO.b, n))} hm`;
       lecturaEstimado.textContent = `${numero(est)} ha`;
       lecturaCosto.textContent = millones(n * COSTO_MEDICION);
-      formula.replaceChildren(tex(`A \\approx \\sum_{i=1}^{${n}} f(x_i)\\,\\Delta x = ${numero(est)}\\ \\text{ha}`, { bloque: true }));
+      formula.replaceChildren(tex(`A \\approx \\sum_{i=1}^{${n}} f(${puntoDeMuestraTex(metodo)})\\,\\Delta x = ${numeroTex(est)}\\ \\text{ha}`, { bloque: true }));
     }
 
     function pedirConfirmacion() {

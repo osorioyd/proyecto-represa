@@ -37,16 +37,48 @@ export function crearPregunta(cfg, ctx, alTerminar) {
   let terminada = false;
   let acertada = false;
   const { estado, capitulo, memoria } = ctx;
+  // En práctica el capítulo juega con un estado aparte: nada de lo que pase aquí cambia el HUD.
+  const practica = Boolean(ctx.practica);
 
   const retro = el('div', { class: 'retro', role: 'status', 'aria-live': 'polite' });
   const zonaSolucion = el('div', { class: 'solucion', hidden: true });
   const contadorIntentos = el('span', { class: 'intentos' }, `Intentos: 0/${INTENTOS_MAX}`);
+  let avisoDeEdicion = false; // el aviso actual se quita en cuanto el jugador corrige su respuesta
 
   const botonPista = el(
     'button',
     { type: 'button', class: 'btn btn-sec', onclick: () => mostrarPista() },
-    `Pedir pista (−${millones(COSTO_PISTA)})`,
+    practica ? 'Pedir pista' : `Pedir pista (−${millones(COSTO_PISTA)})`,
   );
+
+  function avisarHastaQueEdite(texto) {
+    retro.className = 'retro retro-aviso';
+    retro.textContent = texto;
+    avisoDeEdicion = true;
+  }
+
+  function quitarAvisoDeEdicion() {
+    if (!avisoDeEdicion) return;
+    avisoDeEdicion = false;
+    retro.className = 'retro';
+    retro.textContent = '';
+  }
+
+  function mostrarResultado(clase, texto) {
+    avisoDeEdicion = false;
+    retro.className = `retro ${clase}`;
+    retro.textContent = texto;
+  }
+
+  const textoAcierto = (puntos) => (practica
+    ? '¡Correcto! En práctica no se suma reputación.'
+    : `¡Correcto! +${puntos} de reputación.`);
+
+  function textoError(quedan) {
+    if (quedan === 0) return `${MENSAJES['no-coincide']} Se agotaron los intentos${practica ? '.' : ` (−${millones(COSTO_ERROR)}).`}`;
+    const cobro = practica ? 'En práctica no se cobra.' : `La revisión técnica cuesta ${millones(COSTO_ERROR)}.`;
+    return `${MENSAJES['no-coincide']} ${cobro} Te quedan ${quedan} intento(s).`;
+  }
   const zonaPista = el('div', { class: 'pista', hidden: true }, el('strong', {}, 'Pista: '), cfg.pista);
 
   let campo;
@@ -65,11 +97,11 @@ export function crearPregunta(cfg, ctx, alTerminar) {
       );
     });
     formulario.append(grupo);
+    grupo.addEventListener('change', () => quitarAvisoDeEdicion());
     enviar = () => {
       const marcada = formulario.querySelector('input:checked');
       if (!marcada) {
-        retro.className = 'retro retro-aviso';
-        retro.textContent = 'Elige una opción antes de comprobar.';
+        avisarHastaQueEdite('Elige una opción antes de comprobar.');
         return;
       }
       evaluar(cfg.opciones[Number(marcada.value)].correcta ? { ok: true } : { ok: false, motivo: 'no-coincide' });
@@ -85,7 +117,10 @@ export function crearPregunta(cfg, ctx, alTerminar) {
       'aria-label': 'Tu respuesta',
     });
     vistaPrevia = el('div', { class: 'vista-previa', 'aria-hidden': 'true' });
-    campo.addEventListener('input', () => actualizarVista());
+    campo.addEventListener('input', () => {
+      quitarAvisoDeEdicion();
+      actualizarVista();
+    });
     const fila = el('div', { class: 'fila-campo' }, cfg.prefijo ? tex(cfg.prefijo) : null, campo);
     formulario.append(fila, vistaPrevia);
     enviar = () => evaluar(cfg.verificar(campo.value));
@@ -164,8 +199,7 @@ export function crearPregunta(cfg, ctx, alTerminar) {
   function evaluar(res) {
     if (terminada) return;
     if (!res.ok && (res.motivo === 'formato' || res.motivo === 'sintaxis')) {
-      retro.className = 'retro retro-aviso';
-      retro.textContent = `${MENSAJES[res.motivo]} No se cobró este intento.`;
+      avisarHastaQueEdite(`${MENSAJES[res.motivo]} No se cobró este intento.`);
       return;
     }
     intentos += 1;
@@ -174,20 +208,14 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     if (res.ok) {
       const puntos = intentos === 1 ? REP_PRIMER_INTENTO : REP_CON_REINTENTOS;
       estado.ganarReputacion(puntos, `Acierto: ${cfg.id}`, capitulo);
-      retro.className = 'retro retro-ok';
-      retro.textContent = `¡Correcto! +${puntos} de reputación.`;
+      mostrarResultado('retro-ok', textoAcierto(puntos));
       cerrar(true);
       return;
     }
     estado.gastar(COSTO_ERROR, `Revisión técnica: ${cfg.id}`, capitulo);
     reiniciarAnimacion(formulario, 'sacudir');
-    retro.className = 'retro retro-error';
-    if (intentos >= INTENTOS_MAX) {
-      retro.textContent = `${MENSAJES['no-coincide']} Se agotaron los intentos (−${millones(COSTO_ERROR)}).`;
-      cerrar(false);
-    } else {
-      retro.textContent = `${MENSAJES['no-coincide']} La revisión técnica cuesta ${millones(COSTO_ERROR)}. Te quedan ${INTENTOS_MAX - intentos} intento(s).`;
-    }
+    mostrarResultado('retro-error', textoError(INTENTOS_MAX - intentos));
+    if (intentos >= INTENTOS_MAX) cerrar(false);
   }
 
   /** Muestra la pregunta como quedó la última vez: intentos, pista, respuesta y, si terminó, la solución. */
