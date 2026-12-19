@@ -11,6 +11,8 @@ import { iniciarHud } from './ui/hud.js';
 import { icono } from './ui/iconos.js';
 import { estrellasNodo } from './ui/mision.js';
 import { crearPanelObra } from './ui/panelObra.js';
+import { iniciarCarrera, seccionCarrera, bloqueCertificado } from './ui/carrera.js';
+import { anunciarRacha, leerRacha } from './ui/racha.js';
 
 // ---------- Escenas 3D (se cargan aparte: si Three.js falla, el juego sigue sin 3D) ----------
 let escenas = [];
@@ -65,6 +67,7 @@ const estadoDeCapitulo = (indice) => estadoCapitulo(CAPITULOS, indice, estado.ca
 
 // ---------- Portada ----------
 function portada() {
+  anunciarRacha(null);
   limpiarEscenas();
   const enCurso = estado.reputacion > 0 || Object.keys(estado.capitulos).length > 0;
   const zonaReinicio = el('div', { class: 'confirmacion', hidden: true });
@@ -228,11 +231,13 @@ function tarjetaFase(capitulo, estadoFase, visorAvance) {
 function tarjetaVictoria() {
   return el('div', { class: 'victoria' },
     el('h2', {}, '¡Represa inaugurada!'),
-    el('p', {}, `San Rafael del Río tiene energía. Reputación final: ${estado.reputacion.toLocaleString('es-CO')}. Fondo restante: ${millones(estado.fondo)}.`));
+    el('p', {}, `San Rafael del Río tiene energía. Reputación final: ${estado.reputacion.toLocaleString('es-CO')}. Fondo restante: ${millones(estado.fondo)}.`),
+    bloqueCertificado(estado));
 }
 
 function mapa() {
   limpiarEscenas();
+  anunciarRacha(null); // la racha es de cada capítulo: en el mapa no se muestra
   const completados = CAPITULOS.filter((c) => estado.capitulos[c.id]).length;
   const victoria = completados === CAPITULOS.length && !estado.enQuiebra;
   const avance = etapaDeAvance(estado.capitulos);
@@ -244,6 +249,7 @@ function mapa() {
       leerDesbloqueoDev(almacen) ? avisoModoDesarrollo() : null,
       visorAvance.nodo,
       victoria ? tarjetaVictoria() : null,
+      seccionCarrera(estado),
       el('ol', { class: 'fases' }, CAPITULOS.map((c, i) => tarjetaFase(c, estadoDeCapitulo(i), visorAvance))),
       el('div', { class: 'acciones' }, el('button', { type: 'button', class: 'btn btn-sec', onclick: portada }, 'Volver a la portada')),
     ),
@@ -280,6 +286,7 @@ async function abrirCapitulo(capitulo) {
       el('div', { class: 'vista-capitulo' }, columna, panel.nodo),
     );
     modulo.montar(columna, { ...ctxBase, estado: estadoDelCapitulo, practica, alSalir: mapa, completarMision: panel.completarMision });
+    anunciarRacha(leerRacha(estadoDelCapitulo.capituloEnCurso(capitulo.id)));
     panel.iniciar();
     window.scrollTo({ top: 0 });
   } catch (error) {
@@ -318,4 +325,5 @@ if (!window.katex || !window.math) {
 }
 iniciarTema();
 iniciarHud(estado, { alQuebrar: mostrarQuiebra });
+iniciarCarrera(estado);
 portada();

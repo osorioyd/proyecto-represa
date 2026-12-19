@@ -1,9 +1,12 @@
-// HUD superior: fondo de contingencia, reputación y botón de tema.
+// HUD superior: fondo de contingencia, reputación, rango, racha y botones de sonido y tema.
 // Cada gasto o ganancia aparece como una cifra flotante para que el jugador vea el efecto de sus decisiones.
 
 import { FONDO_INICIAL } from '../core/estado.js';
+import { rangoPorReputacion } from '../core/recompensas.js';
 import { el, millones } from './dom.js';
 import { alternarTema, temaActual, TEMA, EVENTO_TEMA } from './tema.js';
+import { alternarSonido, sonidoActivo, EVENTO_SONIDO } from './sonido.js';
+import { EVENTO_RACHA } from './racha.js';
 
 const NIVEL_ALTO = 50; // % del fondo inicial
 const NIVEL_MEDIO = 20;
@@ -47,6 +50,45 @@ function conectarBotonTema(boton) {
   sincronizar();
 }
 
+function conectarBotonSonido(boton) {
+  const sincronizar = () => {
+    const activo = sonidoActivo();
+    boton.dataset.activo = String(activo);
+    boton.setAttribute('aria-pressed', String(activo));
+    boton.setAttribute('aria-label', activo ? 'Silenciar los sonidos' : 'Activar los sonidos');
+    boton.title = boton.getAttribute('aria-label');
+  };
+  boton.addEventListener('click', alternarSonido);
+  document.addEventListener(EVENTO_SONIDO, sincronizar);
+  sincronizar();
+}
+
+function nivelDeRacha(multiplicador) {
+  if (multiplicador >= 2) return 'alto';
+  return multiplicador > 1 ? 'medio' : 'base';
+}
+
+/** Chip de la racha: solo aparece dentro de un capítulo, con al menos un acierto limpio seguido. */
+function conectarRacha(chip, texto) {
+  document.addEventListener(EVENTO_RACHA, ({ detail: { racha, multiplicador } }) => {
+    chip.hidden = !racha;
+    if (!racha) return;
+    const bono = multiplicador > 1 ? ` · ×${multiplicador.toLocaleString('es-CO')}` : '';
+    texto.textContent = `Racha ${racha}${bono}`;
+    chip.dataset.nivel = nivelDeRacha(multiplicador);
+    pulsar(chip);
+  });
+}
+
+function pintarRango(reputacion, { item, nombre, barra }) {
+  const { actual, siguiente, progreso, faltan } = rangoPorReputacion(reputacion);
+  nombre.textContent = actual.nombre;
+  barra.style.width = `${Math.round(progreso * 100)}%`;
+  item.title = siguiente
+    ? `Faltan ${faltan.toLocaleString('es-CO')} de reputación para ${siguiente.nombre}`
+    : 'Rango máximo alcanzado';
+}
+
 /**
  * @param {ReturnType<import('../core/estado.js').crearEstado>} estado
  * @param {{ alQuebrar: () => void }} opciones
@@ -58,6 +100,11 @@ export function iniciarHud(estado, { alQuebrar }) {
   const valorReputacion = document.getElementById('hud-reputacion');
   const itemFondo = valorFondo.closest('.hud-item');
   const itemReputacion = valorReputacion.closest('.hud-item');
+  const rango = {
+    item: document.getElementById('hud-rango-item'),
+    nombre: document.getElementById('hud-rango'),
+    barra: document.getElementById('hud-rango-barra'),
+  };
   let anterior = { fondo: estado.fondo, reputacion: estado.reputacion };
 
   function pintar() {
@@ -66,6 +113,7 @@ export function iniciarHud(estado, { alQuebrar }) {
     barraFondo.style.width = `${porcentaje}%`;
     barraFondo.dataset.nivel = nivelDelFondo(porcentaje);
     valorReputacion.textContent = estado.reputacion.toLocaleString('es-CO');
+    pintarRango(estado.reputacion, rango);
 
     const gasto = anterior.fondo - estado.fondo;
     const ganancia = estado.reputacion - anterior.reputacion;
@@ -83,6 +131,8 @@ export function iniciarHud(estado, { alQuebrar }) {
 
   publicarAltura(hud);
   conectarBotonTema(document.getElementById('boton-tema'));
+  conectarBotonSonido(document.getElementById('boton-sonido'));
+  conectarRacha(document.getElementById('hud-racha'), document.getElementById('hud-racha-texto'));
   estado.suscribir(pintar);
   pintar();
 }

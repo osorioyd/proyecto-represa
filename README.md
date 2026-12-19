@@ -2,7 +2,20 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** versión 1.0.2. Los seis capítulos son jugables (incluye los ajustes de las dos rondas de feedback de QA). Cada capítulo se desbloquea al terminar el anterior.
+**Estado:** versión 1.1.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo).
+
+### Sistema de recompensas
+
+| Recompensa | Cómo funciona |
+|---|---|
+| **Racha** | Cada acierto al primer intento y sin pista suma 1; un error o una pista la reinician. Desde 3 seguidos la reputación de cada acierto se multiplica ×1,5 y desde 6, ×2. Es de cada capítulo y se ve en el HUD |
+| **Objetivos (estrellas)** | Cada fase tiene 3 objetivos visibles desde el inicio: terminar la fase, tomar la decisión óptima y perder como máximo $8 M. Cada objetivo cumplido es una estrella |
+| **Rango** | Sale de la reputación total: Practicante, Auxiliar de obra (1.000), Residente de obra (3.000), Ingeniero(a) de obra (5.500) y Director(a) de obra (8.500) |
+| **Insignias** | 12 logros en la sección "Tu carrera" del mapa. Se conservan al reiniciar la partida |
+| **Sonido y celebraciones** | Sonidos sintetizados con Web Audio (sin archivos), con interruptor en el HUD; confeti al cumplir los 3 objetivos, al subir de rango y al ganar insignias |
+| **Certificado** | Al inaugurar la represa se descarga un PNG "Ingeniero(a) del Río" con el nombre, rango, estrellas, reputación e insignias |
+
+Las reglas están en `js/core/recompensas.js` (módulo puro y probado); la interfaz, en `js/ui/carrera.js`, `js/ui/racha.js`, `js/ui/sonido.js`, `js/ui/celebracion.js` y `js/ui/certificado.js`. Cada capítulo se desbloquea al terminar el anterior.
 
 ## Cómo jugarlo
 
@@ -67,7 +80,8 @@ juego/
 │   ├── core/                   Lógica pura, sin DOM (probada con npm test)
 │   │   ├── riemann.js          Δx, puntos de muestra, rectángulos, suma de Riemann
 │   │   ├── respuestas.js       Validación de números, expresiones y antiderivadas
-│   │   ├── estado.js           Fondo de contingencia, reputación, estrellas, guardado
+│   │   ├── estado.js           Fondo de contingencia, reputación, progreso, perfil (insignias) y guardado
+│   │   ├── recompensas.js      Racha, objetivos (estrellas), rangos e insignias
 │   │   ├── progreso.js         Qué capítulos se pueden jugar (candados y bandera de desarrollo)
 │   │   └── obra.js             Qué piezas de la represa existen en cada etapa y misión
 │   ├── ui/
@@ -113,12 +127,12 @@ juego/
 | Respuesta incorrecta | −$3 M (revisión técnica). Máximo 3 intentos; después se muestra la solución. |
 | Pista | −$1,5 M. |
 | Formato o sintaxis inválidos | No se cobran. |
-| Reputación (puntaje) | +100 si aciertas al primer intento, +50 con reintentos, más los bonos de cada capítulo. |
-| Estrellas por capítulo | 3★ con pérdidas ≤ $8 M, 2★ con ≤ $18 M, 1★ por encima. |
+| Reputación (puntaje) | +100 si aciertas al primer intento, +50 con reintentos, más los bonos de cada capítulo. La racha multiplica los aciertos limpios: ×1,5 desde 3 seguidos y ×2 desde 6. |
+| Estrellas por capítulo | Una por objetivo cumplido: terminar la fase, tomar la decisión óptima y perder como máximo $8 M. |
 | Victoria | Completar las 6 fases con fondo > 0. El ranking se ordena por reputación. |
 | Practicar | Una fase terminada se puede volver a jugar como práctica: no cobra del fondo, no suma reputación ni cambia las estrellas (la obra ya está hecha). |
 
-Las constantes están en `js/ui/pregunta.js` (costos de error y de pista) y en `js/core/estado.js` (fondo inicial y estrellas).
+Las constantes están en `js/ui/pregunta.js` (costos de error y de pista), `js/core/estado.js` (fondo inicial) y `js/core/recompensas.js` (racha, objetivos, rangos e insignias).
 
 ### Capítulo 1: Topografía del terreno (Tema 1)
 
@@ -183,9 +197,9 @@ Son los ejemplos resueltos de las diapositivas del Tema 8, adaptados a la obra. 
    - `logica.js`: datos y cálculos puros (fáciles de probar en `tests/`).
    - `capitulo.js`: `export default { misiones: ['Título misión 1', …], montar(contenedor, ctx) { … } }`. La lista `misiones` arma el panel de obra en vivo.
 2. En `js/capitulos/index.js`, agrega `cargar: () => import('./capN-nombre/capitulo.js')` al capítulo.
-3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Al final llama a `ctx.estado.completarCapitulo('capN', { estrellas, perdidas, … })` y ofrece un botón que ejecute `ctx.alSalir()`.
+3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Al final llama a `cerrarFase(estado, 'capN', { fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima })` de `js/ui/mision.js` (calcula las estrellas por objetivos, guarda el resumen y lo celebra) y ofrece un botón que ejecute `ctx.alSalir()`.
 4. Cuando termine cada misión, llama a `ctx.completarMision(indice)` (0 para la primera): el panel construye la parte de la obra que le toca y avisa al jugador. Si la fase debe mostrar más piezas, agrégalas en `PIEZAS` de `js/core/obra.js` (en el orden en que aparecen) y dibújalas en `js/ui/obra3d.js`.
-5. En el cierre, usa `faseCompletada(N)` y `estrellasNodo(estrellas, { animar: true })`. `encabezadoMision` y `reglasGenerales` también están en `js/ui/mision.js` (ver el capítulo 2).
+5. En el cierre, usa `faseCompletada(N)`, `estrellasNodo(estrellas, { animar: true })` y `objetivosNodo(cumplidos)`. `encabezadoMision` y `reglasGenerales` también están en `js/ui/mision.js` (ver el capítulo 2).
 
 `ctx` trae `estado`, `math` (math.js), `compilar` (para `verificarEquivalencia` y `verificarAntiderivada`), `montarObra`, `completarMision` y `alSalir`.
 

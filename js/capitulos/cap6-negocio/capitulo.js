@@ -8,9 +8,10 @@
 import { el, tex, parrafo, millones, numero } from '../../ui/dom.js';
 import { crearGrafica } from '../../ui/grafica.js';
 import { verificarValor } from '../../core/respuestas.js';
-import { estrellasPorPerdidas, FONDO_INICIAL } from '../../core/estado.js';
-import { encabezadoMision, reglasGenerales, estrellasNodo, faseCompletada, encadenarPreguntas } from '../../ui/mision.js';
+import { FONDO_INICIAL } from '../../core/estado.js';
+import { encabezadoMision, reglasGenerales, estrellasNodo, faseCompletada, encadenarPreguntas, cerrarFase, objetivosNodo } from '../../ui/mision.js';
 import { ETAPA_FINAL } from '../../core/obra.js';
+import { bloqueCertificado } from '../../ui/carrera.js';
 import {
   COMPUERTA,
   RESORTE,
@@ -357,6 +358,7 @@ export default {
             el('tr', { class: 'fila-total' }, el('th', { scope: 'row' }, 'Estrellas de la obra'), el('td', {}, `${estrellas} de ${maximo}`)),
           ),
         ),
+        bloqueCertificado(estado),
       );
     }
 
@@ -367,10 +369,9 @@ export default {
       const repDecision = reputacionOferta(liq);
       if (repDecision > 0) estado.ganarReputacion(repDecision, 'Contrato con el mayor valor presente', CAP);
 
-      const perdidas = Math.round((fondoAlInicio - estado.fondo) * 100) / 100;
-      const estrellas = estrellasPorPerdidas(perdidas);
-      const repGanada = estado.reputacion - repAlInicio;
-      estado.completarCapitulo(CAP, { estrellas, perdidas, reputacion: repGanada, aciertos, preguntas });
+      const { perdidas, estrellas, reputacion: repGanada, cumplidos } = cerrarFase(estado, CAP, {
+        fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima: liq.esOptima,
+      });
 
       const filasOfertas = OFERTAS.map((o) => el('tr', o.id === liq.oferta.id ? { class: 'fila-elegida' } : {},
         el('th', { scope: 'row' }, o.nombre),
@@ -397,6 +398,7 @@ export default {
               ),
             ),
             estrellasNodo(estrellas, { animar: true }),
+            objetivosNodo(cumplidos),
           ),
         ),
         el('div', { class: 'analisis' },
