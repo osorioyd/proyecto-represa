@@ -62,12 +62,12 @@ function dato(etiqueta, valor) {
 function insignia(logro, fecha) {
   const ganada = Boolean(fecha);
   return el('li', {
-    class: ganada ? 'insignia insignia-ganada' : 'insignia',
+    class: ganada ? 'logro logro-ganado' : 'logro',
     title: ganada ? `${logro.descripcion} (${fecha})` : logro.descripcion,
   },
-  icono(ganada ? 'medalla' : 'candado', { clase: 'insignia-icono' }),
-  el('span', { class: 'insignia-nombre' }, logro.nombre),
-  el('span', { class: 'insignia-detalle' }, logro.descripcion));
+  icono(ganada ? 'medalla' : 'candado', { clase: 'logro-icono' }),
+  el('span', { class: 'logro-nombre' }, logro.nombre),
+  el('span', { class: 'logro-detalle' }, logro.descripcion));
 }
 
 /** Vitrina del mapa: rango con su progreso, estrellas, mejor racha e insignias. */
@@ -91,7 +91,7 @@ export function seccionCarrera(estado) {
         dato('Mejor racha', mejorRacha),
         dato('Insignias', `${insigniasGanadas(estado)} de ${LOGROS.length}`)),
     ),
-    el('ul', { class: 'insignias', 'aria-label': 'Insignias' }, LOGROS.map((l) => insignia(l, logros[l.id]))),
+    el('ul', { class: 'logros', 'aria-label': 'Insignias' }, LOGROS.map((l) => insignia(l, logros[l.id]))),
   );
 }
 

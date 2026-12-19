@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** versión 1.1.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo).
+**Estado:** versión 1.2.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo) y el capítulo 1 convertido en retos interactivos (Fase 2).
 
 ### Sistema de recompensas
 
@@ -98,7 +98,9 @@ juego/
 │   └── capitulos/
 │       ├── index.js            Registro de los 6 capítulos
 │       ├── cap1-topografia/
-│       │   ├── logica.js       Terreno, área exacta y reglas de liquidación
+│       │   ├── logica.js       Terreno, área exacta, liquidación, fichas de la sumatoria y cartas
+│       │   ├── vuelo.js        Reto de la misión 1: pilotear el dron (Riemann a mano)
+│       │   ├── retos.js        Retos de las misiones 2 y 3: fichas de la sumatoria y cartas
 │       │   └── capitulo.js     Misiones 1-3 y la liquidación
 │       ├── cap2-taller/
 │       │   ├── logica.js       Plantas de concreto, contrato e integrales de referencia
@@ -136,9 +138,11 @@ Las constantes están en `js/ui/pregunta.js` (costos de error y de pista), `js/c
 
 ### Capítulo 1: Topografía del terreno (Tema 1)
 
-1. **Vuelo de reconocimiento:** el jugador elige el método (izquierdo, derecho o punto medio) y el número de franjas `n`. Cada franja cuesta $0,4 M y cada hectárea de error cuesta $12 M al final. Esta es la decisión apoyada en matemáticas: el punto medio con n = 5 cuesta $3,3 M, mientras que el mejor caso con extremo derecho (n = 15) cuesta $12,1 M y con extremo izquierdo (n = 16) $12,7 M.
-2. **El abogado del vecino:** Δx = 2/n, término f(xᵢ)Δx = 8i²/n³ y límite de la suma = 8/3 (el ejemplo del Tema 1).
-3. **La escritura oficial:** antiderivada de f(x) = −x³/4 + x² + x + 1 (acepta cualquier forma equivalente, con o sin +C) y área exacta por TFC = 52/3 ≈ 17,333 ha.
+El capítulo 1 se juega con las manos: cada misión es un reto interactivo y cierra con una sola respuesta escrita ("firma del ingeniero").
+
+1. **Vuelo de reconocimiento (pilotear el dron):** el jugador elige cuántas pasadas hace el dron (`n` franjas) y toca dentro de cada franja el punto donde mide la altura; el dron vuela hasta ahí y aparece el rectángulo. La suma de Riemann se construye a mano, franja por franja (también hay botones para medir todo en el extremo izquierdo, derecho o el punto medio). Cada franja cuesta $0,4 M y cada hectárea de error $12 M. La decisión apoyada en matemáticas: el punto medio con n = 5 cuesta $3,3 M, mientras que el mejor extremo derecho (n = 15) cuesta $12,1 M y el mejor izquierdo (n = 16) $12,6 M. Firma: Δx = 4/n.
+2. **El abogado del vecino (armar la sumatoria con fichas):** el abogado presentó R₄ = 3,75 ha para y = x² en [0, 2]. El jugador arma Σ con fichas (desde, hasta, término) y ve en vivo el valor y los rectángulos hasta descubrir que usó extremos derechos: Σ de i = 1 a n de 8i²/n³. Firma: el límite de la suma, 8/3 (el ejemplo del Tema 1).
+3. **La escritura oficial (emparejar cartas):** cada término de f(x) = −x³/4 + x² + x + 1 se empareja con su antiderivada entre cartas con distractores; F(x) se arma en vivo. Firma: el área exacta por TFC, F(4) − F(0) = 52/3 ≈ 17,333 ha.
 4. **Liquidación:** compara lo declarado con el área exacta, cobra la diferencia y muestra cuál era la decisión óptima. Sirve como evidencia para el "Análisis de resultados".
 
 ### Capítulo 2: Taller de herramientas (Temas 2, 3 y 4)
@@ -197,7 +201,7 @@ Son los ejemplos resueltos de las diapositivas del Tema 8, adaptados a la obra. 
    - `logica.js`: datos y cálculos puros (fáciles de probar en `tests/`).
    - `capitulo.js`: `export default { misiones: ['Título misión 1', …], montar(contenedor, ctx) { … } }`. La lista `misiones` arma el panel de obra en vivo.
 2. En `js/capitulos/index.js`, agrega `cargar: () => import('./capN-nombre/capitulo.js')` al capítulo.
-3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Al final llama a `cerrarFase(estado, 'capN', { fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima })` de `js/ui/mision.js` (calcula las estrellas por objetivos, guarda el resumen y lo celebra) y ofrece un botón que ejecute `ctx.alSalir()`.
+3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Un reto interactivo es una pregunta con `tipo: 'reto'`: su `montar(zona, { alEditar })` devuelve un widget `{ valor, mostrar, bloquear?, alCalificar? }` y su `verificar(valor)` puede responder `noCobrar` con un `mensaje`; la pregunta se encarga de intentos, cobros, pistas, racha, guardado y restauración (ver `js/capitulos/cap1-topografia/retos.js`). Al final llama a `cerrarFase(estado, 'capN', { fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima })` de `js/ui/mision.js` (calcula las estrellas por objetivos, guarda el resumen y lo celebra) y ofrece un botón que ejecute `ctx.alSalir()`.
 4. Cuando termine cada misión, llama a `ctx.completarMision(indice)` (0 para la primera): el panel construye la parte de la obra que le toca y avisa al jugador. Si la fase debe mostrar más piezas, agrégalas en `PIEZAS` de `js/core/obra.js` (en el orden en que aparecen) y dibújalas en `js/ui/obra3d.js`.
 5. En el cierre, usa `faseCompletada(N)`, `estrellasNodo(estrellas, { animar: true })` y `objetivosNodo(cumplidos)`. `encabezadoMision` y `reglasGenerales` también están en `js/ui/mision.js` (ver el capítulo 2).
 
