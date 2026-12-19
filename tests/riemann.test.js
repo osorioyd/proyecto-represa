@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { paso, puntosMuestra, rectangulos, sumaRiemann, METODOS } from '../js/core/riemann.js';
+import {
+  paso, puntosMuestra, rectangulos, sumaRiemann, METODOS,
+  indiceDeFranja, sumaEnPuntos, rectangulosEnPuntos, metodoDePuntos,
+} from '../js/core/riemann.js';
 
 const cuadrado = (x) => x * x;
 
@@ -48,4 +51,37 @@ test('rechaza n no entero o menor que 1 y métodos desconocidos', () => {
   assert.throws(() => sumaRiemann(cuadrado, 0, 2, 0, 'derecha'), RangeError);
   assert.throws(() => sumaRiemann(cuadrado, 0, 2, 2.5, 'derecha'), RangeError);
   assert.throws(() => sumaRiemann(cuadrado, 0, 2, 4, 'trapecio'), RangeError);
+});
+
+test('indiceDeFranja ubica un clic en su franja (el borde final cae en la última)', () => {
+  assert.equal(indiceDeFranja(0, 4, 4, 0), 0);
+  assert.equal(indiceDeFranja(0, 4, 4, 2.5), 2);
+  assert.equal(indiceDeFranja(0, 4, 4, 4), 3);
+  assert.equal(indiceDeFranja(0, 4, 4, -1), null);
+  assert.equal(indiceDeFranja(0, 4, 4, 4.3), null);
+});
+
+test('con puntos libres, la suma y los rectángulos usan la altura en el punto elegido de cada franja', () => {
+  const puntos = [0.25, 1, 1.5, 2];
+  assert.equal(sumaEnPuntos(cuadrado, 0, 2, puntos), (0.0625 + 1 + 2.25 + 4) * 0.5);
+  const rects = rectangulosEnPuntos(cuadrado, 0, 2, [0.25, null, 1.5, null]);
+  assert.deepEqual(rects, [
+    { x0: 0, x1: 0.5, xm: 0.25, altura: 0.0625 },
+    { x0: 1, x1: 1.5, xm: 1.5, altura: 2.25 },
+  ]);
+});
+
+test('los puntos de un método dan la misma suma que el método', () => {
+  for (const metodo of METODOS) {
+    const puntos = puntosMuestra(0, 4, 5, metodo);
+    assert.ok(Math.abs(sumaEnPuntos(cuadrado, 0, 4, puntos) - sumaRiemann(cuadrado, 0, 4, 5, metodo)) < 1e-12);
+    assert.equal(metodoDePuntos(0, 4, puntos), metodo);
+  }
+  assert.equal(metodoDePuntos(0, 4, [0.2, 1.2, 2.9, 3.5]), 'libre');
+});
+
+test('una suma con franjas sin medir o con un punto fuera de su franja es un error', () => {
+  assert.throws(() => sumaEnPuntos(cuadrado, 0, 2, [0.25, null]), RangeError);
+  assert.throws(() => sumaEnPuntos(cuadrado, 0, 2, [0.25, 0.4]), RangeError);
+  assert.throws(() => sumaEnPuntos(cuadrado, 0, 2, []), RangeError);
 });

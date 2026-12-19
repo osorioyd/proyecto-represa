@@ -3,7 +3,8 @@
 
 const NS = 'http://www.w3.org/2000/svg';
 
-function svg(etiqueta, atributos = {}) {
+/** Crea un elemento SVG con sus atributos (también lo usan los componentes que dibujan sobre la gráfica). */
+export function svg(etiqueta, atributos = {}) {
   const nodo = document.createElementNS(NS, etiqueta);
   for (const [k, v] of Object.entries(atributos)) nodo.setAttribute(k, String(v));
   return nodo;
@@ -36,7 +37,8 @@ export function crearGrafica({ dominio, rango, etiquetaX = 'x', etiquetaY = 'y',
   const capaFondo = svg('g', { class: 'g-fondo' });
   const capaRegiones = svg('g', { class: 'g-regiones' });
   const capaCurvas = svg('g', { class: 'g-curvas' });
-  raiz.append(capaFondo, capaRegiones, capaCurvas);
+  const capaLibre = svg('g', { class: 'g-libre' });
+  raiz.append(capaFondo, capaRegiones, capaCurvas, capaLibre);
 
   // Cuadrícula y ejes con marcas cada `pasoX` y `pasoY` (enteras por defecto).
   for (const x of marcas(x0, x1, pasoX)) {
@@ -63,6 +65,21 @@ export function crearGrafica({ dominio, rango, etiquetaX = 'x', etiquetaY = 'y',
 
   return {
     nodo: raiz,
+
+    /** Capa encima de todo, para elementos interactivos (franjas, marcadores, el dron). */
+    capa: capaLibre,
+
+    /** Coordenadas dentro del SVG del punto (x, y) de la gráfica. */
+    aSvg: (x, y) => ({ x: sx(x), y: sy(y) }),
+
+    /** Valor de x de la gráfica bajo el puntero (clic o toque), sin importar el tamaño en pantalla. */
+    xDeEvento(evento) {
+      const punto = raiz.createSVGPoint();
+      punto.x = evento.clientX;
+      punto.y = evento.clientY;
+      const local = punto.matrixTransform(raiz.getScreenCTM().inverse());
+      return x0 + ((local.x - m.izq) / (ancho - m.izq - m.der)) * (x1 - x0);
+    },
 
     /** Dibuja una curva y = f(x). Devuelve el trazo, para poder quitarlo o reemplazarlo. */
     curva(f, { clase = 'g-curva', pasos = 200, desde = x0, hasta = x1 } = {}) {

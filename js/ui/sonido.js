@@ -12,6 +12,8 @@ export const SONIDO = Object.freeze({
   LOGRO: 'logro',
   RANGO: 'rango',
   RACHA: 'racha',
+  MEDIDA: 'medida',
+  CLIC: 'clic',
 });
 
 const ENCENDIDO = 'on';
@@ -38,6 +40,15 @@ const partitura = (...notas) => Object.freeze(notas);
 
 /** Notas de cada sonido: inicio y duración en segundos desde que suena; volumen relativo (0 a 1). */
 export const PARTITURAS = Object.freeze({
+  // Pitido corto del dron al tomar una medida.
+  [SONIDO.MEDIDA]: partitura(
+    nota(HZ.SOL5, 0, 0.06, ONDA.SENO, 0.35),
+    nota(HZ.DO6, 0.05, 0.08, ONDA.SENO, 0.3),
+  ),
+  // Toque suave al colocar una ficha o una carta.
+  [SONIDO.CLIC]: partitura(
+    nota(HZ.SOL4, 0, 0.05, ONDA.TRIANGULO, 0.35),
+  ),
   // Campanita brillante que sube.
   [SONIDO.ACIERTO]: partitura(
     nota(HZ.MI5, 0, 0.12, ONDA.TRIANGULO, 0.6),

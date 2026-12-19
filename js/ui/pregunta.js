@@ -17,15 +17,21 @@ const MENSAJES = {
   formato: 'No entendí el número. Escribe, por ejemplo, 8/3 o 2.667.',
   sintaxis: 'La expresión tiene un error de escritura. Revisa paréntesis y operadores (usa * y ^).',
   'no-coincide': 'El cálculo no coincide.',
+  incompleto: 'Completa el reto antes de comprobar.',
 };
 
 /**
  * @param {object} cfg
  * @param {string} cfg.id
  * @param {Node|Node[]} cfg.enunciado
- * @param {'numero'|'expresion'|'opcion'} cfg.tipo
- * @param {(valor:string) => {ok:boolean, motivo?:string}} cfg.verificar  (numero / expresion)
+ * @param {'numero'|'expresion'|'opcion'|'reto'} cfg.tipo
+ * @param {(valor:any) => {ok:boolean, motivo?:string, mensaje?:string, noCobrar?:boolean}} cfg.verificar
+ *   (numero / expresion / reto). Con `noCobrar`, el intento no cuenta y se muestra `mensaje` como aviso.
+ *   En un intento fallido, `mensaje` reemplaza a "El cálculo no coincide.".
  * @param {{texto: string|Node, correcta?: boolean}[]} [cfg.opciones]     (opcion)
+ * @param {(zona:HTMLElement, api:{alEditar:() => void}) => Widget} [cfg.montar]  (reto)
+ *   Widget interactivo: { valor(): any (serializable), mostrar(valor), bloquear?(), alCalificar?(resultado) }.
+ *   La pregunta se encarga de intentos, cobros, pistas, racha, guardado y restauración.
  * @param {string} [cfg.marcador]   placeholder del campo
  * @param {string} [cfg.prefijo]    LaTeX que antecede al campo, p. ej. 'Δx ='
  * @param {Node|string} cfg.pista
@@ -79,15 +85,16 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     return practica ? `¡Correcto!${bono} En práctica no se suma reputación.` : `¡Correcto! +${puntos} de reputación${bono}.`;
   }
 
-  function textoError(quedan) {
-    if (quedan === 0) return `${MENSAJES['no-coincide']} Se agotaron los intentos${practica ? '.' : ` (−${millones(COSTO_ERROR)}).`}`;
+  function textoError(quedan, motivo = MENSAJES['no-coincide']) {
+    if (quedan === 0) return `${motivo} Se agotaron los intentos${practica ? '.' : ` (−${millones(COSTO_ERROR)}).`}`;
     const cobro = practica ? 'En práctica no se cobra.' : `La revisión técnica cuesta ${millones(COSTO_ERROR)}.`;
-    return `${MENSAJES['no-coincide']} ${cobro} Te quedan ${quedan} intento(s).`;
+    return `${motivo} ${cobro} Te quedan ${quedan} intento(s).`;
   }
   const zonaPista = el('div', { class: 'pista', hidden: true }, el('strong', {}, 'Pista: '), cfg.pista);
 
   let campo;
   let vistaPrevia;
+  let widget = null; // reto: interacción propia del capítulo
   let enviar;
   const formulario = el('form', { class: 'respuesta', onsubmit: (e) => { e.preventDefault(); enviar(); } });
 
@@ -111,6 +118,11 @@ export function crearPregunta(cfg, ctx, alTerminar) {
       }
       evaluar(cfg.opciones[Number(marcada.value)].correcta ? { ok: true } : { ok: false, motivo: 'no-coincide' });
     };
+  } else if (cfg.tipo === 'reto') {
+    const zona = el('div', { class: 'reto-zona' });
+    formulario.append(zona);
+    widget = cfg.montar(zona, { alEditar: () => quitarAvisoDeEdicion() });
+    enviar = () => evaluar(cfg.verificar(widget.valor()));
   } else {
     campo = el('input', {
       type: 'text',
@@ -149,13 +161,16 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     }
   }
 
-  const respuestaActual = () => (cfg.tipo === 'opcion'
-    ? formulario.querySelector('input:checked')?.value ?? null
-    : campo.value);
+  function respuestaActual() {
+    if (widget) return widget.valor();
+    return cfg.tipo === 'opcion' ? formulario.querySelector('input:checked')?.value ?? null : campo.value;
+  }
 
   function escribirRespuesta(respuesta) {
     if (respuesta == null) return;
-    if (cfg.tipo === 'opcion') {
+    if (widget) {
+      widget.mostrar(respuesta);
+    } else if (cfg.tipo === 'opcion') {
       const opcion = formulario.querySelector(`input[value="${respuesta}"]`);
       if (opcion) opcion.checked = true;
     } else {
@@ -193,6 +208,7 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     acertada = acierto;
     seccion.classList.add(acierto ? 'pregunta-resuelta' : 'pregunta-fallida');
     formulario.querySelectorAll('input, button').forEach((n) => { n.disabled = true; });
+    widget?.bloquear?.();
     zonaSolucion.hidden = false;
     zonaSolucion.replaceChildren(el('strong', {}, acierto ? 'Solución: ' : 'Así se resolvía: '), cfg.solucion);
     if (!restaurada) recordar();
@@ -204,8 +220,8 @@ export function crearPregunta(cfg, ctx, alTerminar) {
 
   function evaluar(res) {
     if (terminada) return;
-    if (!res.ok && (res.motivo === 'formato' || res.motivo === 'sintaxis')) {
-      avisarHastaQueEdite(`${MENSAJES[res.motivo]} No se cobró este intento.`);
+    if (!res.ok && (res.noCobrar || res.motivo === 'formato' || res.motivo === 'sintaxis')) {
+      avisarHastaQueEdite(`${res.mensaje ?? MENSAJES[res.motivo] ?? MENSAJES.incompleto} No se cobró este intento.`);
       return;
     }
     intentos += 1;
@@ -219,6 +235,7 @@ export function crearPregunta(cfg, ctx, alTerminar) {
       cambiarRacha(memoria, estado, racha);
       sonar(multiplicadorRacha(racha) > multiplicadorRacha(rachaAnterior) ? SONIDO.RACHA : SONIDO.ACIERTO);
       mostrarResultado('retro-ok', textoAcierto(puntos, racha));
+      widget?.alCalificar?.(res);
       cerrar(true);
       return;
     }
@@ -226,7 +243,8 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     cambiarRacha(memoria, estado, 0);
     sonar(SONIDO.ERROR);
     reiniciarAnimacion(formulario, 'sacudir');
-    mostrarResultado('retro-error', textoError(INTENTOS_MAX - intentos));
+    widget?.alCalificar?.(res);
+    mostrarResultado('retro-error', textoError(INTENTOS_MAX - intentos, res.mensaje));
     if (intentos >= INTENTOS_MAX) cerrar(false);
   }
 
