@@ -1,7 +1,7 @@
-// Piezas comunes de los retos del capítulo 4 que se juegan sobre una gráfica: el arrastre con el puntero, la bandeja
+// Piezas comunes de los retos que se juegan sobre una gráfica (capítulos 4 y 5): el arrastre con el puntero, la bandeja
 // del reto resuelto y la sacudida de error.
 
-import { el, tex } from '../../ui/dom.js';
+import { el, tex } from './dom.js';
 
 /** Arrastre con ratón, dedo o lápiz: `alMover(evento)` se llama al tocar y mientras se arrastra sobre el nodo. */
 export function permitirArrastre(nodo, { alMover, bloqueado }) {

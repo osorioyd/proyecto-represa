@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** versión 1.5.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2), el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración), el capítulo 3 con la excavadora, la compuerta y los engranajes de límites (Fase 3, segunda iteración) y el capítulo 4 con el nivel del agua, la cinta métrica y el cable que se tiende arrastrando su flecha (Fase 3, tercera iteración).
+**Estado:** versión 1.6.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2), el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración), el capítulo 3 con la excavadora, la compuerta y los engranajes de límites (Fase 3, segunda iteración), el capítulo 4 con el nivel del agua, la cinta métrica y el cable que se tiende arrastrando su flecha (Fase 3, tercera iteración) y el capítulo 5 en el torno (Fase 3, cuarta iteración).
 
 ### Sistema de recompensas
 
@@ -80,6 +80,7 @@ juego/
 │   ├── core/                   Lógica pura, sin DOM (probada con npm test)
 │   │   ├── riemann.js          Δx, puntos de muestra, rectángulos, suma de Riemann
 │   │   ├── respuestas.js       Validación de números, expresiones y antiderivadas
+│   │   ├── rejilla.js          Valores de paso en paso (controles deslizantes y arrastres)
 │   │   ├── estado.js           Fondo de contingencia, reputación, progreso, perfil (insignias) y guardado
 │   │   ├── recompensas.js      Racha, objetivos (estrellas), rangos e insignias
 │   │   ├── progreso.js         Qué capítulos se pueden jugar (candados y bandera de desarrollo)
@@ -87,6 +88,7 @@ juego/
 │   ├── ui/
 │   │   ├── dom.js              el(), tex() con KaTeX, formato de dinero
 │   │   ├── grafica.js          Gráfica SVG: curvas, regiones y rectángulos
+│   │   ├── arrastre.js         Piezas comunes de los retos sobre una gráfica (arrastre, bandeja, sacudida)
 │   │   ├── hud.js              HUD con cifras flotantes de gastos y reputación
 │   │   ├── tema.js             Modo claro / oscuro (elección guardada o la del sistema)
 │   │   ├── panelObra.js        Panel "Obra en vivo": visor 3D, misiones y porcentaje
@@ -114,13 +116,15 @@ juego/
 │       │   └── capitulo.js     Misiones 1-4, la decisión del nivel y la interventoría
 │       ├── cap4-embalse/
 │       │   ├── logica.js       Áreas entre curvas, niveles del agua, cinta métrica, cable colgante y el pedido
-│       │   ├── arrastre.js     Piezas comunes de los retos sobre una gráfica (arrastre, bandeja, sacudida)
 │       │   ├── nivel.js        Reto de arrastrar el nivel del agua (vaso del embalse y canal)
 │       │   ├── cinta.js        Reto de la cinta métrica: poner puntos sobre el camino
 │       │   ├── tendido.js      Reto de tender el cable arrastrando su flecha
 │       │   └── capitulo.js     Misiones 1-4, la decisión del cable y la interventoría
 │       ├── cap5-tanques/
-│       │   ├── logica.js       Discos, arandelas, superficie de revolución y diseños del tanque
+│       │   ├── logica.js       Discos, arandelas, superficie; piezas del torno y el tanque libre (volumen y lámina)
+│       │   ├── torno.js        El torno: editor del perfil con puntos de control y reto de fabricar una pieza
+│       │   ├── torno3d.js      Vista 3D del torno (Three.js): la pieza como una pila de discos o arandelas
+│       │   ├── tanque.js       Decisión: el tanque hidroneumático diseñado libre en el torno
 │       │   └── capitulo.js     Misiones 1-3, la decisión del tanque y la interventoría
 │       └── cap6-negocio/
 │           ├── logica.js       Fuerza hidrostática, resorte, mercado y valor presente de las ofertas
@@ -190,11 +194,13 @@ Las diapositivas del Tema 6 presentan las tres herramientas (área bajo la curva
 
 ### Capítulo 5: Tanques y turbinas (Tema 7)
 
-1. **El tanque de carga (método de discos):** el cuenco desarenador se forma al girar y = √x en [0, 4] alrededor del eje x. Cada disco tiene área πx y el volumen es π∫₀⁴ x dx = 8π m³.
-2. **La tobera de la tubería (método de arandelas):** la región entre y = x (radio exterior) y y = x² (radio interior) en [0, 1]. El integrando es x² − x⁴ (no (x − x²)²) y el volumen es 2π/15 m³.
-3. **La válvula esférica (superficie de revolución):** el semicírculo y = √(1 − x²) en [−1, 1]. Con y′ = −x/√(1 − x²), el componente de arco es 1/√(1 − x²), las raíces se cancelan y S = 4π m².
-4. **Decisión apoyada en matemáticas:** el tanque hidroneumático debe guardar 36π m³. Hay tres diseños con ese volumen: cilindro r = 3, h = 4 (42π m² de lámina), **esfera r = 3 (36π m², óptimo, +150 de reputación)** y cilindro r = 2, h = 9 (44π m²). Cada m² por encima de la esfera cuesta $0,2 M.
-5. **Interventoría:** compara la lámina de los tres diseños, liquida el exceso y sella la fase completada.
+El capítulo 5 se juega en **el torno**: cada pieza se fabrica dibujando su perfil con puntos de control. Los puntos se arrastran en vertical (arriba o en el reflejo de abajo) o se eligen con ◀ ▶ y se ajustan con ▲ ▼ (también con las flechas del teclado). La pieza se ve en el corte y, en 3D (Three.js, cargado aparte), como una pila de discos o arandelas que se rearma en vivo; si el 3D no está disponible, el editor sigue funcionando. Un perfil sin tocar es un aviso que no se cobra; un punto que no sigue la fórmula cobra la revisión técnica y se marca en rojo. Cuando la pieza queda bien, la bandeja muestra su integral planteada. Cada misión cierra con una sola respuesta escrita ("firma del ingeniero").
+
+1. **El tanque de carga (método de discos):** fabricar el cuenco con y = √x en x = 0, 1, 2, 3, 4 (los radios van de 0,05 en 0,05: 0; 1; 1,40; 1,75; 2). Firma: V = π∫₀⁴ (√x)² dx = 8π m³.
+2. **La tobera de la tubería (método de arandelas):** dos perfiles, el radio exterior y = x y el interior (el hueco) y = x², en x = 0; 0,25; 0,5; 0,75; 1 (exterior 0,25; 0,5; 0,75 e interior 0,05; 0,25; 0,55). En 3D la pieza se arma con arandelas. Firma: V = π∫₀¹ (x² − x⁴) dx = 2π/15 m³ (no (x − x²)²).
+3. **La válvula esférica (superficie de revolución):** el semicírculo y = √(1 − x²) en x = −1 a 1 (0,85; 1; 0,85). Firma: con y′ = −x/√(1 − x²) las raíces se cancelan y S = 4π m².
+4. **Decisión apoyada en matemáticas, en el torno libre:** el tanque hidroneumático debe guardar 36π m³. El jugador parte del cilindro compacto (radio 3 m, largo 4 m: 42π m² de lámina) y cambia el largo (de 2 a 12 m) y los 9 puntos del perfil (de 0,1 en 0,1 m); el volumen y la lámina se ven en vivo. Solo se puede fabricar si el volumen queda a ±2 % de 36π. La lámina se compara llevando el diseño a 36π m³ exactos (la lámina crece con V^(2/3)), para que el ±2 % no favorezca a un tanque más chico; por la desigualdad isoperimétrica, ninguno queda por debajo de la esfera. Jugando se descubre que la forma redonda gasta menos lámina: si esa lámina queda a menos del 3 % de la de la esfera (36π m²), es la **decisión óptima** (+150 de reputación, sin costo); si no, cada m² por encima de 36π cuesta $0,2 M (el cilindro de partida, $3,8 M). En la rejilla, un perfil casi esférico de largo 7 m gasta 36,3π m² (36,7π llevado a 36π m³); los cilindros quedan 14 % o más por encima.
+5. **Interventoría:** compara la lámina de tu diseño con la esfera y los dos cilindros de referencia, liquida el exceso y sella la fase completada.
 
 Son los tres ejemplos resueltos de las diapositivas del Tema 7, adaptados a la obra.
 
@@ -215,7 +221,7 @@ Son los ejemplos resueltos de las diapositivas del Tema 8, adaptados a la obra. 
    - `logica.js`: datos y cálculos puros (fáciles de probar en `tests/`).
    - `capitulo.js`: `export default { misiones: ['Título misión 1', …], montar(contenedor, ctx) { … } }`. La lista `misiones` arma el panel de obra en vivo.
 2. En `js/capitulos/index.js`, agrega `cargar: () => import('./capN-nombre/capitulo.js')` al capítulo.
-3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Un reto interactivo es una pregunta con `tipo: 'reto'`: su `montar(zona, { alEditar })` devuelve un widget `{ valor, mostrar, bloquear?, alCalificar? }` y su `verificar(valor)` puede responder `noCobrar` con un `mensaje`; la pregunta se encarga de intentos, cobros, pistas, racha, guardado y restauración (ver `js/capitulos/cap1-topografia/retos.js`). Para que el jugador señale partes de una fórmula, márcalas con `\htmlData{pieza=id}{…}` (en una cadena JS, con doble barra) y dibújala con `tex(codigo, { piezas: true })` (KaTeX solo confía en `\htmlData` con esa opción); `js/capitulos/cap2-taller/maquina.js` es el ejemplo. Para retos que se arrastran sobre una gráfica, `grafica.xDeEvento` y `grafica.yDeEvento` dan el punto bajo el puntero, y `js/capitulos/cap4-embalse/arrastre.js` trae el arrastre con el puntero y la bandeja del reto resuelto. Al final llama a `cerrarFase(estado, 'capN', { fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima })` de `js/ui/mision.js` (calcula las estrellas por objetivos, guarda el resumen y lo celebra) y ofrece un botón que ejecute `ctx.alSalir()`.
+3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Un reto interactivo es una pregunta con `tipo: 'reto'`: su `montar(zona, { alEditar })` devuelve un widget `{ valor, mostrar, bloquear?, alCalificar? }` y su `verificar(valor)` puede responder `noCobrar` con un `mensaje`; la pregunta se encarga de intentos, cobros, pistas, racha, guardado y restauración (ver `js/capitulos/cap1-topografia/retos.js`). Para que el jugador señale partes de una fórmula, márcalas con `\htmlData{pieza=id}{…}` (en una cadena JS, con doble barra) y dibújala con `tex(codigo, { piezas: true })` (KaTeX solo confía en `\htmlData` con esa opción); `js/capitulos/cap2-taller/maquina.js` es el ejemplo. Para retos que se arrastran sobre una gráfica, `grafica.xDeEvento` y `grafica.yDeEvento` dan el punto bajo el puntero, y `js/ui/arrastre.js` trae el arrastre con el puntero y la bandeja del reto resuelto (`js/core/rejilla.js` ajusta los valores a su paso). Al final llama a `cerrarFase(estado, 'capN', { fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima })` de `js/ui/mision.js` (calcula las estrellas por objetivos, guarda el resumen y lo celebra) y ofrece un botón que ejecute `ctx.alSalir()`.
 4. Cuando termine cada misión, llama a `ctx.completarMision(indice)` (0 para la primera): el panel construye la parte de la obra que le toca y avisa al jugador. Si la fase debe mostrar más piezas, agrégalas en `PIEZAS` de `js/core/obra.js` (en el orden en que aparecen) y dibújalas en `js/ui/obra3d.js`.
 5. En el cierre, usa `faseCompletada(N)`, `estrellasNodo(estrellas, { animar: true })` y `objetivosNodo(cumplidos)`. `encabezadoMision` y `reglasGenerales` también están en `js/ui/mision.js` (ver el capítulo 2).
 

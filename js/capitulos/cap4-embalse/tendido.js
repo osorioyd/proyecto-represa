@@ -6,7 +6,7 @@ import { el, numero } from '../../ui/dom.js';
 import { crearGrafica, svg } from '../../ui/grafica.js';
 import { sonar, SONIDO } from '../../ui/sonido.js';
 import { CABLE, TENDIDO, ajustarARejilla, catenariaConFlecha, revisarTendido } from './logica.js';
-import { permitirArrastre, crearBandeja, sacudir } from './arrastre.js';
+import { permitirArrastre, crearBandeja, sacudir } from '../../ui/arrastre.js';
 
 const metros = (v) => `${numero(v, 1)} m`;
 
