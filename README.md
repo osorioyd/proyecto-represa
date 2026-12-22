@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** versión 1.3.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2) y el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración).
+**Estado:** versión 1.4.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2), el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración) y el capítulo 3 con la excavadora, la compuerta y los engranajes de límites (Fase 3, segunda iteración).
 
 ### Sistema de recompensas
 
@@ -107,7 +107,10 @@ juego/
 │       │   ├── maquina.js      Reto de la máquina de integrales (tablero, banda y bandeja de salida)
 │       │   └── capitulo.js     Misiones 1-4, la decisión del contrato y la interventoría
 │       ├── cap3-planos/
-│       │   ├── logica.js       Perfil del lecho, nivel de equilibrio e integrales de referencia
+│       │   ├── logica.js       Perfil del lecho, balance de tierra, compuerta, engranajes y la máquina del anclaje
+│       │   ├── excavadora.js   La excavadora que nivela la plataforma y su contador de balance
+│       │   ├── compuerta.js    Reto de la compuerta: programar el cierre para llenar el tanque de prueba
+│       │   ├── engranajes.js   Reto de los engranajes de límites (arrastre, toque, botones y teclado)
 │       │   └── capitulo.js     Misiones 1-4, la decisión del nivel y la interventoría
 │       ├── cap4-embalse/
 │       │   ├── logica.js       Áreas entre curvas, longitudes de arco y el pedido de cable
@@ -158,10 +161,12 @@ Cada integral pasa por la **máquina de integrales**: el jugador elige la herram
 
 ### Capítulo 3: Planos calibrados (Tema 5)
 
-1. **Nivel de la fundación (integral definida y TFC):** el perfil del lecho es p(x) = 1 + x/2 + (x³ − 9x² + 18x)/8 en [0, 6] m. El jugador halla una antiderivada, calcula el área con el TFC (15 m²) y **decide a qué altura deja la plataforma**: lo que se corta sirve para rellenar y cada m² sin compensar cuesta $1,6 M de acarreo. Esta es la decisión apoyada en matemáticas: el corte y el relleno se compensan cuando ∫₀⁶ (p(x) − h) dx = 0, es decir 15 − 6h = 0 → h = 2,5 m (+150 de reputación). Con h = 3 m faltan 3 m² de tierra y se pierden $4,8 M.
-2. **Calibración del limnímetro (TFC parte 1 y cambio de límites):** si V(t) = ∫₀ᵗ 6s·e^(−s²) ds, entonces V′(t) = 6t·e^(−t²); con u = s² los límites pasan de [0, 2] a [0, 4] y V(2) = 3(1 − e^(−4)) ≈ 2,945.
-3. **Los pernos de anclaje (por partes con límites):** ∫₁^e x·ln x dx; la integral que queda usa los mismos límites, [x²/2 · ln x]₁^e = e²/2 y el total es (e² + 1)/4 ≈ 2,097.
-4. **El drenaje de la cimentación (fracciones parciales y síntesis):** ∫₂³ dx/(x² − 1) = ½ ln(3/2) ≈ 0,2027; ∫₁⁴ e^(√x) dx con u = √x (límites de 1 a 2) y luego por partes = 2e² ≈ 14,778.
+El capítulo 3 se juega con herramientas de obra: la excavadora, la compuerta del tanque de prueba y los **engranajes de límites**. Cada límite de una integral es un par de engranajes: el fijo lleva el límite original y el del jugador, la variable nueva. Se gira arrastrando, con un toque, con los botones ◀ ▶ o, desde el teclado, con Tab hasta un botón y las flechas (o Enter) hasta el valor que encaja, y la integral se rearma en vivo con los límites elegidos. Un engranaje sin girar (en «?») es un aviso que no se cobra; un valor que no encaja cobra la revisión técnica, y ese engranaje rechina con la explicación de cómo se calcula el límite, sin darlo. Cuando todos encajan, giran juntos y la bandeja muestra la integral nueva. Cada misión cierra con una sola respuesta escrita ("firma del ingeniero").
+
+1. **Nivel de la fundación (integral definida y TFC):** el perfil del lecho es p(x) = 1 + x/2 + (x³ − 9x² + 18x)/8 en [0, 6] m. Firma: el área con el TFC, 15 m². Luego el jugador **decide a qué altura deja la plataforma** con el deslizador: lo que se corta sirve para rellenar y cada m² sin compensar cuesta $1,6 M de acarreo. Al confirmar, la **excavadora** recorre el lecho y deja la plataforma a esa altura; el contador lleva lo cortado, lo rellenado y el balance ∫₀ˢ (p − h) dx hasta donde va la máquina. El contador solo corre después de fijar el nivel, así que la decisión sigue necesitando la integral. Esta es la decisión apoyada en matemáticas: ∫₀⁶ (p(x) − h) dx = 0, es decir 15 − 6h = 0 → h = 2,5 m (+150 de reputación; la excavadora mueve 1,28 m² y el balance termina en 0). Con h = 3 m faltan 3 m² de tierra y se pierden $4,8 M.
+2. **Calibración del limnímetro (cambio de límites y TFC):** V(t) = ∫₀ᵗ 6s·e^(−s²) ds. Primero, engranajes con u = s²: s = 0 → u = 0 y s = t → u = t², y la bandeja da V(t) = 3(1 − e^(−t²)). Después, **la compuerta**: el limnímetro aún no está calibrado y la única referencia es el reloj. El jugador programa la hora de cierre T (de 0,05 a 3 h, de 0,05 en 0,05) para que el tanque de prueba reciba 2,684 mil m³. Al comprobar, la compuerta se abre, el caudalímetro marca V′(t), el área bajo esa curva crece a la par con el agua del tanque y a la hora T la compuerta se cierra. Solo T = 1,5 h sirve: 3(1 − e^(−9/4)) ≈ 2,684. Firma: V′(t) = 6t·e^(−t²) (TFC, primera parte).
+3. **Los pernos de anclaje (por partes con límites):** ∫₁^e x·ln x dx pasa por la máquina del taller del capítulo 2 (por partes con u = ln x), que deja los límites en blanco. Los engranajes enseñan que en por partes no hay variable nueva: los límites siguen siendo 1 y e (la trampa es tratar u = ln x como una sustitución y poner 0 y 1). Firma: e²/2 − (e² − 1)/4 = (e² + 1)/4 ≈ 2,097.
+4. **El drenaje de la cimentación (fracciones parciales y síntesis):** ∫₂³ dx/(x² − 1) se separa en ½∫ dw/w − ½∫ dz/z, con w = x − 1 (de 1 a 2) y z = x + 1 (de 3 a 4): cuatro engranajes, y la bandeja da ½ ln(3/2) ≈ 0,2027. Luego ∫₁⁴ e^(√x) dx con u = √x (de 1 a 2) queda ∫₁² 2u·eᵘ du. Firma: por partes, 2e² ≈ 14,778.
 5. **Interventoría:** cobra el acarreo del nivel elegido, muestra el corte y el relleno sobre el perfil y explica el nivel de equilibrio.
 
 Son los ejemplos de las diapositivas del Tema 5, adaptados a la obra.

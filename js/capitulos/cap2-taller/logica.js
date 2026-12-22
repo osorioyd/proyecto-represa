@@ -101,14 +101,14 @@ export const HERRAMIENTAS = Object.freeze([
   { id: 'fracciones', nombre: 'Fracciones parciales', simbolo: '\\tfrac{A}{x+a}' },
 ]);
 
-/** Parte de la integral que el jugador puede señalar (KaTeX \htmlData). */
-const pieza = (id, codigo) => `\\htmlData{pieza=${id}}{${codigo}}`;
+/** Parte de la integral que el jugador puede señalar (KaTeX \htmlData). La usan también otras máquinas (cap. 3). */
+export const pieza = (id, codigo) => `\\htmlData{pieza=${id}}{${codigo}}`;
 
 /** Resultado de un paso único según la parte o carta elegida. */
 const segunEleccion = (resultados) => ([eleccion]) => resultados[eleccion];
 
-const NO_ES_COCIENTE = 'No es un cociente de polinomios: no hay fracciones parciales que separar.';
-const NO_ES_TRIGONOMETRICA = 'No hay potencias trigonométricas ni raíces de a² ± x²: esta herramienta no encaja.';
+export const NO_ES_COCIENTE = 'No es un cociente de polinomios: no hay fracciones parciales que separar.';
+export const NO_ES_TRIGONOMETRICA = 'No hay potencias trigonométricas ni raíces de a² ± x²: esta herramienta no encaja.';
 
 /**
  * Máquinas del capítulo. Cada paso es de tipo:
