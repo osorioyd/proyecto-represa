@@ -856,29 +856,52 @@ function crearTuberia() {
   return g;
 }
 
+/** Desplazamientos en x de los tres grupos turbina-generador respecto al centro de la casa de máquinas. */
+const GRUPOS_TURBINA = [-3.6, 0, 3.6];
+
 function crearCasaMaquinas() {
   const { x, z } = CASA_MAQUINAS;
   const y = altura(x, z);
   const g = new THREE.Group();
   const cuerpo = malla(new THREE.BoxGeometry(14, 7, 9), mat('#e4e7e0'));
   cuerpo.position.set(x, y + 3.5, z);
-  // Cimentación hasta el punto más bajo bajo el edificio: su costado este queda en el talud del pueblo.
-  const fondoCimiento = cotaMinimaBajo(x, z, 14, 9) - 1;
-  const cimiento = malla(new THREE.BoxGeometry(14.2, y - fondoCimiento, 9.2), mat(COLORES.concretoOscuro));
-  cimiento.position.set(x, (y + fondoCimiento) / 2, z);
+  // Cimentación y subestructura de turbinas en un solo bloque: va del fondo de la casa hasta la cara que mira al río
+  // (bajo los generadores) y baja hasta el punto más bajo del terreno que cubre, porque la ladera cae hacia el río.
+  const caraRio = z - 8.1;
+  const caraFondo = z + 4.6;
+  const largo = caraFondo - caraRio;
+  const centroZ = (caraFondo + caraRio) / 2;
+  const fondoCimiento = cotaMinimaBajo(x, centroZ, 14, largo) - 1;
+  const cimiento = malla(new THREE.BoxGeometry(14.2, y - fondoCimiento, largo), mat(COLORES.concretoOscuro));
+  cimiento.position.set(x, (y + fondoCimiento) / 2, centroZ);
   g.add(cimiento);
   const techo = malla(new THREE.BoxGeometry(15, 0.9, 10), mat('#5b4a63')); // contrasta con el río
   techo.position.set(x, y + 7.4, z);
   g.add(cuerpo, techo);
-  for (const dx of [-3.6, 0, 3.6]) {
+  for (const dx of GRUPOS_TURBINA) {
     const generador = malla(new THREE.CylinderGeometry(1.4, 1.4, 2.6, 14), mat(COLORES.marca));
     generador.position.set(x + dx, y + 1.3, z - 5.8);
     g.add(generador);
   }
-  // Canal de descarga hacia el río.
-  const canal = malla(new THREE.BoxGeometry(4, 0.3, 7), mat(COLORES.agua, { transparent: true, opacity: 0.8 }), { sombra: false });
-  canal.position.set(x, y - 0.4, z - 9);
-  g.add(canal);
+  g.add(crearDescarga(x, caraRio));
+  return g;
+}
+
+/** Descarga: el agua sale por las bocas de los tubos de aspiración, al pie de la subestructura, y baja por una losa hasta el río. */
+function crearDescarga(x, caraRio) {
+  const g = new THREE.Group();
+  const ancho = 12;
+  const hastaZ = caraRio - 3.2; // termina dentro del cauce, bajo la lámina del río
+  const losa = crearFranja([x, caraRio], [x, hastaZ], ancho + 1.2, mat(COLORES.concretoOscuro));
+  const agua = crearFranja([x, caraRio - 0.05], [x, hastaZ], ancho, mat(COLORES.agua, { roughness: 0.25, transparent: true, opacity: 0.85 }));
+  agua.position.y = 0.08; // la lámina de agua va sobre la losa
+  g.add(losa, agua);
+  const piso = altura(x, caraRio) + SOBRE_TERRENO;
+  for (const dx of GRUPOS_TURBINA) {
+    const boca = malla(new THREE.BoxGeometry(2.2, 1.3, 0.12), mat('#1c262b'), { sombra: false });
+    boca.position.set(x + dx, piso + 0.65, caraRio - 0.06);
+    g.add(boca);
+  }
   return g;
 }
 

@@ -679,6 +679,59 @@ button { font: inherit; }
   .reto-sigma, .cartas-mesa { grid-template-columns: 1fr; }
 }
 
+/* ---------- La máquina de integrales (capítulo 2) ---------- */
+.maquina { display: grid; gap: 14px; }
+.tablero { display: grid; gap: 6px; }
+.tablero-botones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.herramienta { display: grid; justify-items: center; gap: 4px; min-height: 64px; padding: 8px 6px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); color: var(--tinta); font: 600 0.85rem var(--f-display); cursor: pointer; transition: transform 0.12s ease, border-color 0.12s ease; }
+.herramienta:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--marca); }
+.herramienta[aria-pressed="true"] { border: 2px solid var(--marca); background: color-mix(in srgb, var(--marca) 18%, var(--superficie)); }
+.herramienta-simbolo { font-size: 1.15rem; color: var(--rio); }
+.banda {
+  position: relative; display: grid; gap: 12px; padding: 14px 16px 26px; border: 1px solid var(--linea); border-radius: var(--radio);
+  background: var(--superficie);
+}
+.banda::after {
+  content: ''; position: absolute; left: 10px; right: 10px; bottom: 8px; height: 10px; border-radius: 5px;
+  background: repeating-linear-gradient(90deg, var(--tinta-suave) 0 10px, transparent 10px 20px); opacity: 0.35;
+}
+.banda-corriendo .banda::after { animation: banda-avanza 0.5s linear infinite; opacity: 0.6; }
+@keyframes banda-avanza { from { background-position: 0 0; } to { background-position: 20px 0; } }
+.maquina-luz { position: absolute; top: 10px; right: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--aviso); box-shadow: 0 0 0 3px var(--aviso-fondo); }
+.maquina-lista .maquina-luz { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-fondo); }
+.maquina-atascada .maquina-luz { background: var(--peligro); box-shadow: 0 0 0 3px var(--peligro-fondo); }
+.maquina-atascada .banda { border-color: var(--peligro); animation: sacudir 0.4s ease; }
+.maquina-paso { display: grid; gap: 6px; }
+.maquina-paso + .maquina-paso { padding-top: 12px; border-top: 1px dashed var(--linea); }
+.maquina-instruccion { margin: 0; font-weight: 600; padding-right: 22px; }
+.maquina-pieza { overflow-x: auto; font-size: 1.15rem; }
+/* KaTeX apila filas (.vlist) que tapan, por ejemplo, el denominador: solo las partes señalables reciben el clic. */
+.maquina-pieza .katex * { pointer-events: none; }
+.maquina-pieza .pieza, .maquina-pieza .pieza * { pointer-events: auto; }
+/* Tampoco dentro de una parte: la caja del radical (.hide-tail, svg) cubre el radicando; solo su trazo (path) se puede tocar. */
+.maquina-pieza .pieza :is(.vlist-t, .vlist-r, .vlist, .vlist-s, .pstrut, .hide-tail, svg) { pointer-events: none; }
+.maquina-pieza .pieza { cursor: pointer; border-radius: 4px; outline: 1px dashed color-mix(in srgb, var(--marca) 70%, transparent); outline-offset: 2px; transition: background-color 0.12s ease; }
+.maquina-pieza .pieza:hover { background: color-mix(in srgb, var(--marca) 16%, transparent); }
+.maquina-pieza .pieza:focus-visible { outline: 3px solid var(--rio); }
+.maquina-pieza .pieza-elegida { background: color-mix(in srgb, var(--marca) 30%, transparent); outline: 2px solid var(--marca); }
+.maquina-bloqueada .maquina-pieza .pieza { cursor: default; outline-color: transparent; }
+.maquina-bloqueada .maquina-pieza .pieza-elegida { outline-color: var(--marca); }
+.maquina-cartas { display: flex; flex-wrap: wrap; gap: 8px; }
+.maquina-cartas .carta[aria-pressed="true"] { border: 2px solid var(--marca); background: color-mix(in srgb, var(--marca) 18%, var(--superficie)); }
+.maquina-eleccion { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--tinta-suave); font-size: 0.95rem; }
+.maquina-aviso { margin: 0; color: var(--aviso); font-weight: 600; }
+.maquina-bandeja { padding: 10px 14px; border-radius: var(--radio); border: 1px solid var(--ok); background: var(--ok-fondo); overflow-x: auto; animation: bandeja-sale 0.35s ease-out; }
+.maquina-atascada .maquina-bandeja { border-color: var(--peligro); background: var(--peligro-fondo); }
+.bandeja-titulo { margin: 0 0 4px; font-weight: 600; }
+.bandeja-nota { margin: 4px 0 0; color: var(--tinta-suave); }
+@keyframes bandeja-sale { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 720px) {
+  .tablero-botones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banda-corriendo .banda::after, .maquina-atascada .banda, .maquina-bandeja { animation: none; }
+}
+
 /* Confeti de celebración (js/ui/celebracion.js): cada pieza trae su posición, tamaño, color y tiempos en variables. */
 .confeti-capa { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
 .confeti {

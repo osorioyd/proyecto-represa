@@ -89,3 +89,263 @@ export const INTEGRALES = {
     F: (x) => 2 * Math.log(Math.abs(x + 1)) + 3 * Math.log(Math.abs(x + 2)),
   },
 };
+
+// ---------- La máquina de integrales ----------
+// Cada integral pasa por la máquina: el jugador elige la herramienta y señala las partes (u, dv, el cambio de variable…).
+// Con la herramienta y las partes correctas la integral se simplifica; si no, la máquina se atasca y muestra por qué.
+
+export const HERRAMIENTAS = Object.freeze([
+  { id: 'sustitucion', nombre: 'Sustitución', simbolo: 'u' },
+  { id: 'partes', nombre: 'Por partes', simbolo: '\\textstyle\\int u\\,dv' },
+  { id: 'trigonometrica', nombre: 'Trigonométrica', simbolo: '\\theta' },
+  { id: 'fracciones', nombre: 'Fracciones parciales', simbolo: '\\tfrac{A}{x+a}' },
+]);
+
+/** Parte de la integral que el jugador puede señalar (KaTeX \htmlData). */
+const pieza = (id, codigo) => `\\htmlData{pieza=${id}}{${codigo}}`;
+
+/** Resultado de un paso único según la parte o carta elegida. */
+const segunEleccion = (resultados) => ([eleccion]) => resultados[eleccion];
+
+const NO_ES_COCIENTE = 'No es un cociente de polinomios: no hay fracciones parciales que separar.';
+const NO_ES_TRIGONOMETRICA = 'No hay potencias trigonométricas ni raíces de a² ± x²: esta herramienta no encaja.';
+
+/**
+ * Máquinas del capítulo. Cada paso es de tipo:
+ * - 'pieza': señalar una parte de la integral (las partes van marcadas en `tex` con \htmlData y nombradas en `opciones`);
+ * - 'carta': elegir una de las `opciones`;
+ * - 'cubrir': tapar todas las partes que tienen algo que `revelar` (método de cubrimiento).
+ * `revisar(elecciones)` devuelve { ok, tex, nota } o { ok: false, tex, mensaje } cuando la herramienta ya es la correcta.
+ */
+export const MAQUINAS = Object.freeze({
+  rio: {
+    herramienta: 'sustitucion',
+    atascos: {
+      partes: 'Por partes, con u = 30t y dv = dt/(t² + 1), queda 30t·arctan t − 30 ∫ arctan t dt: otra integral por partes.',
+      trigonometrica: 't = tan θ también llega, pero con más pasos: aquí hay una herramienta más directa.',
+      fracciones: 't² + 1 no se factoriza en los reales: no hay fracciones parciales que separar.',
+    },
+    pasos: [{
+      tipo: 'pieza',
+      instruccion: 'Señala en la integral la parte que será u.',
+      tex: () => `V_A = \\int_0^3 \\frac{${pieza('num', '30t')}}{${pieza('den', 't^2+1')}}\\,dt`,
+      opciones: { num: 'u = 30t', den: 'u = t² + 1' },
+    }],
+    revisar: segunEleccion({
+      den: {
+        ok: true,
+        tex: 'V_A = 15\\int_1^{10} \\frac{du}{u} = 15\\ln 10 \\approx 34{,}54\\ \\text{m}^3',
+        nota: 'u = t^2+1,\\ du = 2t\\,dt;\\quad t=0 \\to u=1,\\ t=3 \\to u=10',
+      },
+      num: {
+        ok: false,
+        tex: '\\int_0^{90} \\frac{u}{(u/30)^2+1}\\,\\frac{du}{30}',
+        mensaje: 'Con u = 30t el denominador queda (u/30)² + 1: la integral no se simplificó.',
+      },
+    }),
+  },
+  andes: {
+    herramienta: 'sustitucion',
+    atascos: {
+      partes: 'Por partes, con u = t y dv = √(t² + 16) dt, hallar v ya exige una sustitución.',
+      trigonometrica: 't = 4 tan θ también llega, pero da ∫ 64 tan θ sec³θ dθ: hay una herramienta más directa.',
+      fracciones: NO_ES_COCIENTE,
+    },
+    pasos: [{
+      tipo: 'pieza',
+      instruccion: 'Señala en la integral la parte que será u.',
+      tex: () => `V_B = \\int_0^3 ${pieza('t', 't')}\\,${pieza('raiz', `\\sqrt{${pieza('interior', 't^2+16')}}`)}\\,dt`,
+      opciones: { t: 'u = t', raiz: 'u = √(t² + 16)', interior: 'u = t² + 16' },
+    }],
+    revisar: segunEleccion({
+      interior: {
+        ok: true,
+        tex: 'V_B = \\tfrac12\\int_{16}^{25} u^{1/2}\\,du',
+        nota: 'u = t^2+16,\\ du = 2t\\,dt;\\quad t=0 \\to u=16,\\ t=3 \\to u=25',
+      },
+      raiz: {
+        ok: true,
+        tex: 'V_B = \\int_{4}^{5} u^{2}\\,du',
+        nota: 'u = \\sqrt{t^2+16},\\ u\\,du = t\\,dt;\\quad t=0 \\to u=4,\\ t=3 \\to u=5',
+      },
+      t: {
+        ok: false,
+        tex: '\\int_0^3 u\\sqrt{u^2+16}\\,du',
+        mensaje: 'Con u = t, du = dt y la integral queda igual: la máquina no avanzó.',
+      },
+    }),
+  },
+  partes: {
+    herramienta: 'partes',
+    atascos: {
+      sustitucion: 'Con u = 2x queda ¼ ∫ u·eᵘ du: el mismo producto de antes, la máquina no avanzó.',
+      trigonometrica: NO_ES_TRIGONOMETRICA,
+      fracciones: NO_ES_COCIENTE,
+    },
+    pasos: [{
+      tipo: 'pieza',
+      instruccion: 'Señala la parte que será u; el resto será dv.',
+      tex: () => `\\int ${pieza('alg', 'x')}\\,${pieza('exp', 'e^{2x}')}\\,dx`,
+      opciones: { alg: 'u = x', exp: 'u = e²ˣ' },
+    }],
+    revisar: segunEleccion({
+      alg: {
+        ok: true,
+        tex: '\\tfrac{x}{2}e^{2x} - \\tfrac12\\int e^{2x}\\,dx = \\tfrac{x}{2}e^{2x} - \\tfrac14 e^{2x} + C',
+        nota: 'u = x,\\ dv = e^{2x}dx \\;\\Rightarrow\\; du = dx,\\ v = \\tfrac12 e^{2x}',
+      },
+      exp: {
+        ok: false,
+        tex: '\\tfrac{x^2}{2}e^{2x} - \\int x^2 e^{2x}\\,dx',
+        mensaje: 'Con u = e²ˣ la integral nueva tiene x²: se complicó (ILATE: la algebraica va antes que la exponencial).',
+      },
+    }),
+  },
+  ciclica: {
+    herramienta: 'partes',
+    atascos: {
+      sustitucion: 'Con u = −x queda −∫ eᵘ sen(−u) du: el mismo producto, la máquina no avanzó.',
+      trigonometrica: 'Las identidades trigonométricas no eliminan la exponencial: esta herramienta no encaja.',
+      fracciones: NO_ES_COCIENTE,
+    },
+    pasos: [
+      {
+        tipo: 'pieza',
+        instruccion: 'Primera pasada: señala la parte que será u.',
+        tex: () => `I = \\int ${pieza('exp', 'e^{-x}')}\\,${pieza('trig', '\\sin x')}\\,dx`,
+        opciones: { exp: 'u = e⁻ˣ', trig: 'u = sen x' },
+      },
+      {
+        tipo: 'pieza',
+        instruccion: 'Segunda pasada: señala u en la integral nueva.',
+        tex: ([primera]) => (primera === 'exp'
+          ? `I = -e^{-x}\\cos x - \\int ${pieza('exp', 'e^{-x}')}\\,${pieza('trig', '\\cos x')}\\,dx`
+          : `I = -e^{-x}\\sin x + \\int ${pieza('exp', 'e^{-x}')}\\,${pieza('trig', '\\cos x')}\\,dx`),
+        opciones: { exp: 'u = e⁻ˣ', trig: 'u = cos x' },
+      },
+    ],
+    revisar: ([primera, segunda]) => (primera === segunda
+      ? {
+        ok: true,
+        tex: 'I = -e^{-x}\\sin x - e^{-x}\\cos x - I',
+        nota: '\\text{¡La integral original volvió! Pásala al otro lado y despéjala.}',
+      }
+      : {
+        ok: false,
+        tex: 'I = I',
+        mensaje: 'En la segunda pasada cambiaste el tipo de u: la máquina deshizo la primera y volvió a I = I.',
+      }),
+  },
+  potencias: {
+    herramienta: 'trigonometrica',
+    atascos: {
+      sustitucion: 'Así como está no aparece la derivada de ninguna función: primero hay que reescribir sen³x con una identidad.',
+      partes: 'Por partes con potencias trigonométricas da integrales cada vez más largas.',
+      fracciones: NO_ES_COCIENTE,
+    },
+    pasos: [{
+      tipo: 'pieza',
+      instruccion: 'Señala la función que será u (de la otra potencia guardas un factor para du).',
+      tex: () => `\\int ${pieza('sen', '\\sin^3 x')}\\,${pieza('cos', '\\cos^2 x')}\\,dx`,
+      opciones: { sen: 'u = sen x', cos: 'u = cos x' },
+    }],
+    revisar: segunEleccion({
+      cos: {
+        ok: true,
+        tex: '-\\int (1-u^2)\\,u^2\\,du = -\\tfrac{\\cos^3 x}{3} + \\tfrac{\\cos^5 x}{5} + C',
+        nota: '\\sin^3 x = (1-\\cos^2 x)\\sin x;\\quad u = \\cos x,\\ du = -\\sin x\\,dx',
+      },
+      sen: {
+        ok: false,
+        tex: '\\int u^3\\sqrt{1-u^2}\\,du',
+        mensaje: 'Con u = sen x hace falta un cos x de sobra, pero cos²x es potencia par: quedó una raíz y la integral se complicó.',
+      },
+    }),
+  },
+  compuerta: {
+    herramienta: 'trigonometrica',
+    atascos: {
+      sustitucion: 'Con u = 9 − x² hace falta un x para du y no lo hay.',
+      partes: 'Con u = √(9 − x²) y dv = dx queda ∫ x²/√(9 − x²) dx: se complicó.',
+      fracciones: NO_ES_COCIENTE,
+    },
+    pasos: [{
+      tipo: 'carta',
+      instruccion: 'Elige el cambio de variable para la raíz.',
+      tex: () => 'A = \\int_0^3 \\sqrt{9-x^2}\\,dx',
+      opciones: { sen: 'x = 3 sen θ', tan: 'x = 3 tan θ', sec: 'x = 3 sec θ' },
+    }],
+    revisar: segunEleccion({
+      sen: {
+        ok: true,
+        tex: 'A = 9\\int_0^{\\pi/2} \\cos^2\\theta\\,d\\theta',
+        nota: '\\sqrt{9-x^2} = 3\\cos\\theta,\\ dx = 3\\cos\\theta\\,d\\theta;\\quad x: 0 \\to 3 \\;\\Rightarrow\\; \\theta: 0 \\to \\tfrac{\\pi}{2}',
+      },
+      tan: {
+        ok: false,
+        tex: '\\int \\sqrt{9-9\\tan^2\\theta}\\;3\\sec^2\\theta\\,d\\theta',
+        mensaje: 'Con x = 3 tan θ queda √(9 − 9 tan²θ): la raíz no desaparece.',
+      },
+      sec: {
+        ok: false,
+        tex: '\\int \\sqrt{9-9\\sec^2\\theta}\\;3\\sec\\theta\\tan\\theta\\,d\\theta',
+        mensaje: 'Con x = 3 sec θ queda √(−9 tan²θ): ¡la raíz de un número negativo!',
+      },
+    }),
+  },
+  fracciones: {
+    herramienta: 'fracciones',
+    atascos: {
+      sustitucion: 'El numerador 5x + 7 no es múltiplo de la derivada del denominador (2x + 3): la sustitución no encaja.',
+      partes: 'Por partes, un cociente así se complica cada vez más.',
+      trigonometrica: NO_ES_TRIGONOMETRICA,
+    },
+    pasos: [{
+      tipo: 'cubrir',
+      instruccion: 'Tapa cada factor del denominador: la máquina evalúa el resto en la raíz de ese factor y revela su coeficiente.',
+      tex: () => `\\int \\frac{${pieza('num', '5x+7')}}{${pieza('f1', '(x+1)')}\\,${pieza('f2', '(x+2)')}}\\,dx`,
+      opciones: { num: 'el numerador 5x + 7', f1: 'el factor (x + 1)', f2: 'el factor (x + 2)' },
+      revelar: {
+        f1: 'A = \\frac{5(-1)+7}{(-1)+2} = 2',
+        f2: 'B = \\frac{5(-2)+7}{(-2)+1} = 3',
+      },
+      aviso: { num: 'El numerador no se tapa: tapa los factores del denominador.' },
+    }],
+    revisar: () => ({
+      ok: true,
+      tex: '\\int \\left(\\frac{2}{x+1} + \\frac{3}{x+2}\\right)dx',
+      nota: '5x+7 = A(x+2) + B(x+1)',
+    }),
+  },
+});
+
+const PENDIENTE = Object.freeze({
+  pieza: 'Señala en la integral la parte que pide la máquina.',
+  carta: 'Elige una de las cartas.',
+  cubrir: 'Tapa todos los factores del denominador.',
+});
+
+/** ¿El jugador ya completó este paso? En 'cubrir' deben quedar tapadas todas las partes que revelan algo. */
+function pasoCompleto(paso, eleccion) {
+  if (paso.tipo === 'cubrir') return Array.isArray(eleccion) && Object.keys(paso.revelar).every((id) => eleccion.includes(id));
+  return typeof eleccion === 'string' && Object.hasOwn(paso.opciones, eleccion);
+}
+
+/**
+ * Revisa lo que el jugador armó en la máquina. Tolera valores dañados de una partida guardada (los trata como incompletos).
+ * @param {{herramienta?: string, elecciones?: Array}|null} valor
+ * @returns {{estado: 'incompleta'|'herramienta'|'eleccion'|'correcta', mensaje?: string, tex?: string, nota?: string}}
+ */
+export function revisarMaquina(maquina, valor) {
+  const herramienta = typeof valor?.herramienta === 'string' ? valor.herramienta : null;
+  const elecciones = Array.isArray(valor?.elecciones) ? valor.elecciones : [];
+  if (!herramienta) return { estado: 'incompleta', mensaje: 'Elige una herramienta del tablero antes de encender la máquina.' };
+  if (herramienta !== maquina.herramienta) {
+    const atasco = Object.hasOwn(maquina.atascos, herramienta) ? maquina.atascos[herramienta] : 'Esa herramienta no encaja en esta integral.';
+    return { estado: 'herramienta', mensaje: atasco };
+  }
+  const pendiente = maquina.pasos.find((paso, i) => !pasoCompleto(paso, elecciones[i]));
+  if (pendiente) return { estado: 'incompleta', mensaje: PENDIENTE[pendiente.tipo] };
+  const { ok, ...resto } = maquina.revisar(elecciones);
+  return { estado: ok ? 'correcta' : 'eleccion', ...resto };
+}
