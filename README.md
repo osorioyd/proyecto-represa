@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** versión 1.4.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2), el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración) y el capítulo 3 con la excavadora, la compuerta y los engranajes de límites (Fase 3, segunda iteración).
+**Estado:** versión 1.5.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2), el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración), el capítulo 3 con la excavadora, la compuerta y los engranajes de límites (Fase 3, segunda iteración) y el capítulo 4 con el nivel del agua, la cinta métrica y el cable que se tiende arrastrando su flecha (Fase 3, tercera iteración).
 
 ### Sistema de recompensas
 
@@ -113,7 +113,11 @@ juego/
 │       │   ├── engranajes.js   Reto de los engranajes de límites (arrastre, toque, botones y teclado)
 │       │   └── capitulo.js     Misiones 1-4, la decisión del nivel y la interventoría
 │       ├── cap4-embalse/
-│       │   ├── logica.js       Áreas entre curvas, longitudes de arco y el pedido de cable
+│       │   ├── logica.js       Áreas entre curvas, niveles del agua, cinta métrica, cable colgante y el pedido
+│       │   ├── arrastre.js     Piezas comunes de los retos sobre una gráfica (arrastre, bandeja, sacudida)
+│       │   ├── nivel.js        Reto de arrastrar el nivel del agua (vaso del embalse y canal)
+│       │   ├── cinta.js        Reto de la cinta métrica: poner puntos sobre el camino
+│       │   ├── tendido.js      Reto de tender el cable arrastrando su flecha
 │       │   └── capitulo.js     Misiones 1-4, la decisión del cable y la interventoría
 │       ├── cap5-tanques/
 │       │   ├── logica.js       Discos, arandelas, superficie de revolución y diseños del tanque
@@ -173,12 +177,14 @@ Son los ejemplos de las diapositivas del Tema 5, adaptados a la obra.
 
 ### Capítulo 4: Embalse y cableado (Tema 6)
 
-1. **El vaso del embalse (área entre una curva y una recta):** el fondo del valle es p(x) = x²/4 y el agua llega a y = 9. Los límites son los cortes (x = ±6), la profundidad es 9 − x²/4 y la sección mide 72 m².
-2. **El canal de conducción (área entre dos curvas):** el revestimiento queda entre i(x) = x²/4 y e(x) = 5x²/16 − 1. El espesor es i − e = 1 − x²/16, las caras se encuentran en x = ±4 y el concreto mide 16/3 m².
-3. **El camino de las torres (longitud de arco):** f(x) = (2/3)x^(3/2) en [0, 3]; f′ = √x, 1 + f′² = 1 + x y, con u = 1 + x, L = 14/3 (más que la línea recta, √21).
-4. **El cable entre torres (longitud de arco de un cable colgante):** f(x) = 10(e^(x/20) + e^(−x/20)) en [−20, 20]. El truco es que 1 + f′² = ¼(e^(x/20) + e^(−x/20))², así que cada vano mide 20(e − 1/e) ≈ 47,008 m.
+El capítulo 4 se juega arrastrando sobre las gráficas: el agua del embalse y del canal se sube o se baja, el camino se mide con una cinta de puntos y el cable se tiende arrastrando su flecha. Cada reto también se maneja con su control deslizante (y el teclado). Lo que se deja sin mover es un aviso que no se cobra; un intento errado cobra la revisión técnica, y cuando el reto queda resuelto aparece la bandeja con la integral planteada. Cada misión cierra con una sola respuesta escrita ("firma del ingeniero").
+
+1. **El vaso del embalse (área entre una curva y una recta):** el fondo del valle es p(x) = x²/4 y las primeras casas del pueblo están en la ladera derecha, desde x = 6. El jugador arrastra el nivel del agua (de 0,25 en 0,25 m): el agua llena la región entre el nivel y el fondo, sus orillas x = ±2√h marcan los límites, la integral A(h) se rearma en vivo y una barra muestra cómo crece la reserva. Si el agua pasa la primera casa, el pueblo se inunda a la vista. Se califica el nivel más alto sin inundar: h = p(6) = 9 m. Firma: la sección, ∫₋₆⁶ (9 − x²/4) dx = 72 m².
+2. **El canal de conducción (área entre dos curvas):** el revestimiento queda entre i(x) = x²/4 y e(x) = 5x²/16 − 1. El mismo reto del nivel: llenar el canal hasta el borde sin que el agua se salga del revestimiento, que termina donde se cruzan las caras (x = ±4), así que h = 4 m. Firma: el concreto, ∫₋₄⁴ (i − e) dx = ∫₋₄⁴ (1 − x²/16) dx = 16/3 m².
+3. **El camino de las torres (longitud de arco como límite de poligonales):** f(x) = (2/3)x^(3/2) en [0, 3] (cientos de metros). **La cinta métrica:** el jugador toca el perfil para poner o quitar puntos (de 0,05 en 0,05, hasta 8; también con un campo para escribir x, que acepta coma o punto y redondea a la rejilla). La cinta se tiende en tramos rectos y su largo se ve en vivo. Cada entrega cobra el tiempo de cuadrilla: $0,2 M por punto. La interventoría acepta la medida si queda a menos del 0,5 % del largo real: con un punto nunca alcanza (lo mejor es 0,54 %) y con dos bien repartidos sí (en x = 1 y 2, 0,42 %). Al aceptarla se revela la integral exacta como límite de las poligonales. Firma: L = 14/3, con tolerancia estricta (1e-4) para que la medida de la cinta no pase como valor exacto.
+4. **El cable entre torres (cable colgante):** f(x) = 10(e^(x/20) + e^(−x/20)) en [−20, 20]. **Tender el cable:** el jugador arrastra el centro del cable hacia abajo (de 0,1 en 0,1 m) y el cable toma la forma colgante con esa flecha. Se califica la flecha de f: f(20) − f(0) = 10(e + 1/e) − 20 ≈ 10,86 m (sirven 10,8 y 10,9). Firma: un vano, 20(e − 1/e) ≈ 47,008 m (el truco: 1 + f′² = ¼(e^(x/20) + e^(−x/20))²).
 5. **Decisión apoyada en matemáticas:** ¿cuántos metros enteros de cable se piden para los 3 vanos? Se necesitan 60(e − 1/e) ≈ 141,02 m, así que lo óptimo son **142 m** (+150 de reputación). Si falta cable hay un pedido urgente de $3 M más $0,5 M por metro faltante (pedir los 120 m de la distancia entre torres cuesta $13,5 M); si sobra, cada metro de más cuesta $0,2 M.
-6. **Interventoría:** liquida el pedido, compara el cable con la distancia en línea recta y sella la fase completada.
+6. **Interventoría:** liquida el pedido, muestra el tiempo de cuadrilla de la cinta, compara el cable con la distancia en línea recta y sella la fase completada.
 
 Las diapositivas del Tema 6 presentan las tres herramientas (área bajo la curva, área entre curvas y longitud de arco, con el ejemplo del cable suspendido); los ejercicios se diseñaron para la historia de la represa.
 
@@ -209,7 +215,7 @@ Son los ejemplos resueltos de las diapositivas del Tema 8, adaptados a la obra. 
    - `logica.js`: datos y cálculos puros (fáciles de probar en `tests/`).
    - `capitulo.js`: `export default { misiones: ['Título misión 1', …], montar(contenedor, ctx) { … } }`. La lista `misiones` arma el panel de obra en vivo.
 2. En `js/capitulos/index.js`, agrega `cargar: () => import('./capN-nombre/capitulo.js')` al capítulo.
-3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Un reto interactivo es una pregunta con `tipo: 'reto'`: su `montar(zona, { alEditar })` devuelve un widget `{ valor, mostrar, bloquear?, alCalificar? }` y su `verificar(valor)` puede responder `noCobrar` con un `mensaje`; la pregunta se encarga de intentos, cobros, pistas, racha, guardado y restauración (ver `js/capitulos/cap1-topografia/retos.js`). Para que el jugador señale partes de una fórmula, márcalas con `\htmlData{pieza=id}{…}` (en una cadena JS, con doble barra) y dibújala con `tex(codigo, { piezas: true })` (KaTeX solo confía en `\htmlData` con esa opción); `js/capitulos/cap2-taller/maquina.js` es el ejemplo. Al final llama a `cerrarFase(estado, 'capN', { fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima })` de `js/ui/mision.js` (calcula las estrellas por objetivos, guarda el resumen y lo celebra) y ofrece un botón que ejecute `ctx.alSalir()`.
+3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Un reto interactivo es una pregunta con `tipo: 'reto'`: su `montar(zona, { alEditar })` devuelve un widget `{ valor, mostrar, bloquear?, alCalificar? }` y su `verificar(valor)` puede responder `noCobrar` con un `mensaje`; la pregunta se encarga de intentos, cobros, pistas, racha, guardado y restauración (ver `js/capitulos/cap1-topografia/retos.js`). Para que el jugador señale partes de una fórmula, márcalas con `\htmlData{pieza=id}{…}` (en una cadena JS, con doble barra) y dibújala con `tex(codigo, { piezas: true })` (KaTeX solo confía en `\htmlData` con esa opción); `js/capitulos/cap2-taller/maquina.js` es el ejemplo. Para retos que se arrastran sobre una gráfica, `grafica.xDeEvento` y `grafica.yDeEvento` dan el punto bajo el puntero, y `js/capitulos/cap4-embalse/arrastre.js` trae el arrastre con el puntero y la bandeja del reto resuelto. Al final llama a `cerrarFase(estado, 'capN', { fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima })` de `js/ui/mision.js` (calcula las estrellas por objetivos, guarda el resumen y lo celebra) y ofrece un botón que ejecute `ctx.alSalir()`.
 4. Cuando termine cada misión, llama a `ctx.completarMision(indice)` (0 para la primera): el panel construye la parte de la obra que le toca y avisa al jugador. Si la fase debe mostrar más piezas, agrégalas en `PIEZAS` de `js/core/obra.js` (en el orden en que aparecen) y dibújalas en `js/ui/obra3d.js`.
 5. En el cierre, usa `faseCompletada(N)`, `estrellasNodo(estrellas, { animar: true })` y `objetivosNodo(cumplidos)`. `encabezadoMision` y `reglasGenerales` también están en `js/ui/mision.js` (ver el capítulo 2).
 
