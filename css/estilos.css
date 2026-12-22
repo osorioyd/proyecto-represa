@@ -803,6 +803,50 @@ button { font: inherit; }
   .engranajes-girando .engranaje-giro, .par-errado .engranaje-giro, .engranajes-bandeja { animation: none; }
 }
 
+/* ---------- Capítulo 4: el nivel del agua, la cinta métrica y el cable ---------- */
+.reto-nivel, .reto-cinta, .reto-tendido { display: grid; gap: 12px; }
+.grafica-arrastre { touch-action: none; cursor: ns-resize; user-select: none; }
+.grafica-cinta { cursor: crosshair; user-select: none; touch-action: manipulation; }
+.grafica-arrastre.grafica-bloqueada, .grafica-cinta.grafica-bloqueada { cursor: default; }
+.g-agua { fill: color-mix(in srgb, var(--rio) 42%, transparent); stroke: none; }
+.g-superficie { stroke: var(--rio); stroke-width: 3; }
+.g-orilla { stroke: var(--rio); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.8; }
+.nivel-manija { fill: var(--rio); stroke: var(--superficie); stroke-width: 3; }
+.nivel-desborda .g-agua { fill: color-mix(in srgb, var(--peligro) 35%, transparent); }
+.nivel-desborda .g-superficie, .nivel-desborda .g-orilla { stroke: var(--peligro); }
+.casa-muro { fill: var(--superficie); stroke: var(--tinta); stroke-width: 1.5; }
+.casa-techo { fill: var(--marca); stroke: var(--tinta); stroke-width: 1.5; }
+.casa-inundada .casa-muro { fill: color-mix(in srgb, var(--rio) 55%, var(--superficie)); stroke: var(--peligro); }
+.casa-inundada .casa-techo { stroke: var(--peligro); }
+.g-revestimiento { fill: color-mix(in srgb, var(--tinta-suave) 28%, transparent); stroke: none; }
+.borde-revestimiento { fill: var(--superficie); stroke: var(--tinta); stroke-width: 2; }
+.nivel-desborda .borde-revestimiento { fill: var(--peligro); stroke: var(--peligro); }
+.nivel-lectura { display: grid; gap: 4px; overflow-x: auto; }
+.nivel-lectura p { margin: 0; }
+.nivel-aviso { margin: 0; min-height: 1.4em; color: var(--peligro); font-weight: 600; }
+.reserva { display: flex; align-items: center; gap: 10px; }
+.reserva-etiqueta { font: 600 0.85rem var(--f-display); color: var(--tinta-suave); }
+.reserva-barra { flex: 1; height: 12px; border-radius: 6px; background: var(--fondo-bajo); overflow: hidden; }
+.reserva-relleno { display: block; height: 100%; width: 0; background: var(--rio); transition: width 0.2s ease; }
+.reto-bandeja { padding: 10px 14px; border-radius: var(--radio); border: 1px solid var(--ok); background: var(--ok-fondo); overflow-x: auto; animation: bandeja-sale 0.35s ease-out; }
+.reto-sacudida { animation: sacudir 0.4s ease; }
+.cinta-tramos { fill: none; stroke: var(--marca); stroke-width: 3; stroke-dasharray: 10 3; }
+.cinta-punto { fill: var(--marca); stroke: var(--superficie); stroke-width: 2; }
+.cinta-extremo { fill: var(--tinta); }
+.cinta-teclado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.campo-corto { width: 7ch; }
+.cinta-fichas { display: flex; flex-wrap: wrap; gap: 6px; }
+.cinta-ficha { min-height: 36px; font: 600 0.85rem var(--f-datos); }
+.torre { stroke: var(--tinta); stroke-width: 4; stroke-linecap: square; }
+.g-cuerda { stroke: var(--tinta-suave); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.cable { stroke: var(--marca); stroke-width: 3; fill: none; }
+.cable-suelto { stroke-dasharray: 3 5; opacity: 0.7; }
+.cota-flecha { stroke: var(--peligro); stroke-width: 2; stroke-dasharray: 5 4; }
+@media (prefers-reduced-motion: reduce) {
+  .reto-bandeja, .reto-sacudida { animation: none; }
+  .reserva-relleno { transition: none; }
+}
+
 /* Confeti de celebración (js/ui/celebracion.js): cada pieza trae su posición, tamaño, color y tiempos en variables. */
 .confeti-capa { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
 .confeti {

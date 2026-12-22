@@ -63,6 +63,14 @@ export function crearGrafica({ dominio, rango, etiquetaX = 'x', etiquetaY = 'y',
   ey.textContent = etiquetaY;
   capaFondo.append(ex, ey);
 
+  /** Punto del puntero en coordenadas del SVG (las del viewBox). */
+  const aLocal = (evento) => {
+    const punto = raiz.createSVGPoint();
+    punto.x = evento.clientX;
+    punto.y = evento.clientY;
+    return punto.matrixTransform(raiz.getScreenCTM().inverse());
+  };
+
   return {
     nodo: raiz,
 
@@ -74,11 +82,12 @@ export function crearGrafica({ dominio, rango, etiquetaX = 'x', etiquetaY = 'y',
 
     /** Valor de x de la gráfica bajo el puntero (clic o toque), sin importar el tamaño en pantalla. */
     xDeEvento(evento) {
-      const punto = raiz.createSVGPoint();
-      punto.x = evento.clientX;
-      punto.y = evento.clientY;
-      const local = punto.matrixTransform(raiz.getScreenCTM().inverse());
-      return x0 + ((local.x - m.izq) / (ancho - m.izq - m.der)) * (x1 - x0);
+      return x0 + ((aLocal(evento).x - m.izq) / (ancho - m.izq - m.der)) * (x1 - x0);
+    },
+
+    /** Valor de y de la gráfica bajo el puntero (para arrastrar niveles), sin importar el tamaño en pantalla. */
+    yDeEvento(evento) {
+      return y0 + ((alto - m.aba - aLocal(evento).y) / (alto - m.arr - m.aba)) * (y1 - y0);
     },
 
     /** Dibuja una curva y = f(x). Devuelve el trazo, para poder quitarlo o reemplazarlo. */
