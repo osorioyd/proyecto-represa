@@ -23,11 +23,16 @@ export function el(etiqueta, atributos = {}, ...hijos) {
 /** Notación del curso en español: \sin se muestra como "sen" (también en la vista previa de math.js). */
 const MACROS_ESPANOL = Object.freeze({ '\\sin': '\\operatorname{sen}' });
 
+/** Con `piezas`, KaTeX acepta solo \htmlData: marca las partes de una fórmula que el jugador puede señalar. */
+const OPCIONES_PIEZAS = Object.freeze({ trust: ({ command }) => command === '\\htmlData', strict: 'ignore' });
+
 /** Fórmula renderizada con KaTeX; si KaTeX no cargó, muestra el código LaTeX. */
-export function tex(codigo, { bloque = false } = {}) {
+export function tex(codigo, { bloque = false, piezas = false } = {}) {
   const nodo = el(bloque ? 'div' : 'span', { class: bloque ? 'tex tex-bloque' : 'tex' });
   if (window.katex) {
-    window.katex.render(codigo, nodo, { displayMode: bloque, throwOnError: false, macros: { ...MACROS_ESPANOL } });
+    window.katex.render(codigo, nodo, {
+      displayMode: bloque, throwOnError: false, macros: { ...MACROS_ESPANOL }, ...(piezas ? OPCIONES_PIEZAS : {}),
+    });
   } else {
     nodo.textContent = codigo;
   }

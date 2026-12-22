@@ -13,6 +13,9 @@ import {
   liquidarContrato,
   reputacionContrato,
   INTEGRALES,
+  HERRAMIENTAS,
+  MAQUINAS,
+  revisarMaquina,
 } from '../js/capitulos/cap2-taller/logica.js';
 
 // Mismo compilador de prueba que en respuestas.test.js (sintaxis JS, ^ como potencia).
@@ -87,4 +90,102 @@ test('las respuestas esperadas del jugador se aceptan con o sin +C', () => {
   // Errores típicos: olvidar el signo o derivar en vez de integrar.
   assert.equal(verificarAntiderivada(compilar, 'exp(-x)*(sin(x) + cos(x))/2', INTEGRALES.ciclica.f).ok, false);
   assert.equal(verificarAntiderivada(compilar, 'exp(2*x) + 2*x*exp(2*x)', INTEGRALES.partes.f).ok, false);
+});
+
+// ---------- La máquina de integrales ----------
+
+test('el tablero tiene las cuatro herramientas del taller', () => {
+  assert.deepEqual(HERRAMIENTAS.map((h) => h.id), ['sustitucion', 'partes', 'trigonometrica', 'fracciones']);
+});
+
+test('cada máquina pide una herramienta del tablero y tiene un atasco para cada herramienta equivocada', () => {
+  const ids = HERRAMIENTAS.map((h) => h.id);
+  for (const [nombre, maquina] of Object.entries(MAQUINAS)) {
+    assert.ok(ids.includes(maquina.herramienta), nombre);
+    for (const otra of ids.filter((id) => id !== maquina.herramienta)) assert.ok(maquina.atascos[otra], `${nombre}: ${otra}`);
+  }
+});
+
+test('sin herramienta, o con pasos sin elegir, la máquina no arranca y no se cobra', () => {
+  assert.equal(revisarMaquina(MAQUINAS.rio, { herramienta: null, elecciones: ['den'] }).estado, 'incompleta');
+  assert.equal(revisarMaquina(MAQUINAS.rio, { herramienta: 'sustitucion', elecciones: [] }).estado, 'incompleta');
+  assert.equal(revisarMaquina(MAQUINAS.ciclica, { herramienta: 'partes', elecciones: ['trig'] }).estado, 'incompleta');
+  assert.equal(revisarMaquina(MAQUINAS.fracciones, { herramienta: 'fracciones', elecciones: [['f1']] }).estado, 'incompleta');
+  assert.equal(revisarMaquina(MAQUINAS.rio, undefined).estado, 'incompleta');
+});
+
+test('una herramienta equivocada atasca la máquina con su mensaje, aunque falten pasos', () => {
+  const r = revisarMaquina(MAQUINAS.partes, { herramienta: 'sustitucion', elecciones: [] });
+  assert.equal(r.estado, 'herramienta');
+  assert.equal(r.mensaje, MAQUINAS.partes.atascos.sustitucion);
+});
+
+test('misión 1: u = t² + 1 en la planta El Río; en Los Andes sirven u = t² + 16 y u = √(t² + 16)', () => {
+  assert.equal(revisarMaquina(MAQUINAS.rio, { herramienta: 'sustitucion', elecciones: ['den'] }).estado, 'correcta');
+  assert.equal(revisarMaquina(MAQUINAS.rio, { herramienta: 'sustitucion', elecciones: ['num'] }).estado, 'eleccion');
+  assert.equal(revisarMaquina(MAQUINAS.andes, { herramienta: 'sustitucion', elecciones: ['interior'] }).estado, 'correcta');
+  assert.equal(revisarMaquina(MAQUINAS.andes, { herramienta: 'sustitucion', elecciones: ['raiz'] }).estado, 'correcta');
+  const mal = revisarMaquina(MAQUINAS.andes, { herramienta: 'sustitucion', elecciones: ['t'] });
+  assert.equal(mal.estado, 'eleccion');
+  assert.ok(mal.mensaje && mal.tex);
+});
+
+test('misión 2: por partes con u = x (ILATE); la cíclica exige el mismo tipo de u en las dos pasadas', () => {
+  assert.equal(revisarMaquina(MAQUINAS.partes, { herramienta: 'partes', elecciones: ['alg'] }).estado, 'correcta');
+  assert.equal(revisarMaquina(MAQUINAS.partes, { herramienta: 'partes', elecciones: ['exp'] }).estado, 'eleccion');
+  for (const tipo of ['trig', 'exp']) {
+    assert.equal(revisarMaquina(MAQUINAS.ciclica, { herramienta: 'partes', elecciones: [tipo, tipo] }).estado, 'correcta', tipo);
+  }
+  assert.equal(revisarMaquina(MAQUINAS.ciclica, { herramienta: 'partes', elecciones: ['trig', 'exp'] }).estado, 'eleccion');
+  assert.equal(revisarMaquina(MAQUINAS.ciclica, { herramienta: 'partes', elecciones: ['exp', 'trig'] }).estado, 'eleccion');
+});
+
+test('misión 3: u = cos x en sen³x·cos²x; x = 3 sen θ en la compuerta', () => {
+  assert.equal(revisarMaquina(MAQUINAS.potencias, { herramienta: 'trigonometrica', elecciones: ['cos'] }).estado, 'correcta');
+  assert.equal(revisarMaquina(MAQUINAS.potencias, { herramienta: 'trigonometrica', elecciones: ['sen'] }).estado, 'eleccion');
+  assert.equal(revisarMaquina(MAQUINAS.compuerta, { herramienta: 'trigonometrica', elecciones: ['sen'] }).estado, 'correcta');
+  assert.equal(revisarMaquina(MAQUINAS.compuerta, { herramienta: 'trigonometrica', elecciones: ['tan'] }).estado, 'eleccion');
+  assert.equal(revisarMaquina(MAQUINAS.compuerta, { herramienta: 'trigonometrica', elecciones: ['sec'] }).estado, 'eleccion');
+});
+
+test('misión 4: con los dos factores tapados, las fracciones parciales dan A = 2 y B = 3', () => {
+  const r = revisarMaquina(MAQUINAS.fracciones, { herramienta: 'fracciones', elecciones: [['f2', 'f1']] });
+  assert.equal(r.estado, 'correcta');
+  const { revelar } = MAQUINAS.fracciones.pasos[0];
+  assert.match(revelar.f1, /= 2$/);
+  assert.match(revelar.f2, /= 3$/);
+});
+
+test('las fórmulas de las máquinas no tienen caracteres de control (p. ej. una barra mal escapada)', () => {
+  const textos = [];
+  for (const maquina of Object.values(MAQUINAS)) {
+    for (const paso of maquina.pasos) {
+      textos.push(paso.tex([]), paso.tex(['trig']), paso.tex(['exp']), ...Object.values(paso.revelar ?? {}).filter(Boolean));
+    }
+  }
+  for (const t of textos) assert.ok(!/[\u0000-\u001f]/.test(t), JSON.stringify(t));
+});
+
+test('toda combinación de partes con la herramienta correcta da un resultado con fórmula limpia', () => {
+  const combinaciones = (pasos) => pasos.reduce((acum, paso) => acum.flatMap((previas) => {
+    const opciones = paso.tipo === 'cubrir' ? [Object.keys(paso.revelar)] : Object.keys(paso.opciones);
+    return opciones.map((o) => [...previas, o]);
+  }), [[]]);
+  for (const [nombre, maquina] of Object.entries(MAQUINAS)) {
+    for (const elecciones of combinaciones(maquina.pasos)) {
+      const r = revisarMaquina(maquina, { herramienta: maquina.herramienta, elecciones });
+      assert.ok(['correcta', 'eleccion'].includes(r.estado), `${nombre} ${elecciones}`);
+      assert.ok(r.tex && !/[\u0000-\u001f]/.test(r.tex + (r.nota ?? '')), `${nombre} ${elecciones}`);
+      if (r.estado === 'eleccion') assert.ok(r.mensaje, `${nombre} ${elecciones}`);
+    }
+  }
+});
+
+test('revisarMaquina tolera valores dañados de una partida guardada sin lanzar errores', () => {
+  assert.equal(revisarMaquina(MAQUINAS.rio, null).estado, 'incompleta');
+  assert.equal(revisarMaquina(MAQUINAS.rio, { herramienta: 'sustitucion', elecciones: null }).estado, 'incompleta');
+  assert.equal(revisarMaquina(MAQUINAS.fracciones, { herramienta: 'fracciones', elecciones: ['f1f2'] }).estado, 'incompleta');
+  const rara = revisarMaquina(MAQUINAS.rio, { herramienta: 'toString', elecciones: ['den'] });
+  assert.equal(rara.estado, 'herramienta');
+  assert.equal(typeof rara.mensaje, 'string');
 });

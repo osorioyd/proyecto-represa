@@ -1,13 +1,15 @@
 // Capítulo 2 · Taller de herramientas (Temas 2, 3 y 4).
+// Cada integral pasa por la máquina de integrales: el jugador elige la herramienta y señala la parte clave.
 // Misión 1: sustitución para comparar dos plantas de concreto (decisión del contrato).
 // Misión 2: integración por partes (ILATE) e integral cíclica.
 // Misión 3: potencias trigonométricas y sustitución trigonométrica.
 // Misión 4: fracciones parciales.
+// Cada misión cierra con una respuesta escrita ("firma del ingeniero").
 // Cierre: se cobra el sobrecosto del contrato y se analiza la decisión.
 
 import { el, tex, parrafo, millones, numero } from '../../ui/dom.js';
 import { crearGrafica } from '../../ui/grafica.js';
-import { verificarNumero, verificarValor, verificarAntiderivada } from '../../core/respuestas.js';
+import { verificarValor, verificarAntiderivada } from '../../core/respuestas.js';
 import { encabezadoMision, reglasGenerales, estrellasNodo, faseCompletada, encadenarPreguntas, cerrarFase, objetivosNodo } from '../../ui/mision.js';
 import {
   PLANTAS,
@@ -19,7 +21,9 @@ import {
   liquidarContrato,
   reputacionContrato,
   INTEGRALES,
+  MAQUINAS,
 } from './logica.js';
+import { retoMaquina } from './maquina.js';
 
 const CAP = 'cap2';
 const ETAPA = 2;
@@ -67,6 +71,11 @@ export default {
           el('strong', {}, 'sustitución, por partes, trigonométricas y fracciones parciales'),
           '. Escoger la herramienta correcta ahorra tiempo y dinero; escoger mal cuesta revisiones técnicas.',
         ),
+        parrafo(
+          'Cada integral pasa por la ', el('strong', {}, 'máquina de integrales'),
+          ': elige la herramienta en el tablero y señala en la integral la parte clave (', tex('u'), ', ', tex('dv'), '…). ',
+          'Si aciertas, la integral se simplifica; si no, la máquina se atasca. Cada misión cierra con una respuesta escrita.',
+        ),
         reglasGenerales(),
       ),
     );
@@ -111,38 +120,29 @@ export default {
     m1.append(cola1);
 
     encadenarPreguntas(cola1, [
-      {
-        id: 'cap2-u',
-        tipo: 'opcion',
-        enunciado: parrafo('Para el volumen de Concretos Los Andes, ', tex('V_B = \\int_0^3 t\\sqrt{t^2+16}\\,dt'), ', ¿qué sustitución conviene?'),
-        opciones: [
-          { texto: 'u = \\sqrt{t^2+16}' },
-          { texto: 'u = t' },
-          { texto: 'u = t^2 + 16', correcta: true },
-          { texto: 'u = t\\sqrt{t^2+16}' },
-        ],
-        pista: parrafo('Busca una expresión cuya derivada aparezca multiplicando: la derivada de ', tex('t^2+16'), ' es ', tex('2t'), '.'),
-        solucion: parrafo(tex('u = t^2+16,\\ du = 2t\\,dt \\;\\Rightarrow\\; \\int t\\sqrt{t^2+16}\\,dt = \\tfrac12\\int u^{1/2}\\,du = \\tfrac13\\,(t^2+16)^{3/2} + C')),
-      },
+      retoMaquina({
+        id: 'cap2-maquina-rio',
+        maquina: MAQUINAS.rio,
+        enunciado: parrafo('Pasa por la máquina el volumen de Planta El Río: elige la herramienta y señala en la integral la parte que será ', tex('u'), '.'),
+        pista: parrafo('Busca una parte cuya derivada aparezca multiplicando: la derivada de ', tex('t^2+1'), ' es ', tex('2t'), '.'),
+        solucion: parrafo(tex('u = t^2+1,\\ du = 2t\\,dt \\;\\Rightarrow\\; V_A = 15\\int_1^{10} \\frac{du}{u} = 15\\ln 10 \\approx 34.539\\ \\text{m}^3')),
+      }),
+      retoMaquina({
+        id: 'cap2-maquina-andes',
+        maquina: MAQUINAS.andes,
+        enunciado: parrafo('Ahora el volumen de Concretos Los Andes.'),
+        pista: parrafo('La derivada de ', tex('t^2+16'), ' es ', tex('2t'), ', y ese ', tex('t'), ' está multiplicando a la raíz.'),
+        solucion: parrafo(tex('u = t^2+16,\\ du = 2t\\,dt \\;\\Rightarrow\\; V_B = \\tfrac12\\int_{16}^{25} u^{1/2}\\,du'), ' (también sirve ', tex('u = \\sqrt{t^2+16}'), ').'),
+      }),
       {
         id: 'cap2-vol-andes',
         tipo: 'numero',
-        enunciado: parrafo('¿Cuántos m³ entrega Los Andes en un turno? ', tex('V_B = \\int_0^3 t\\sqrt{t^2+16}\\,dt')),
+        enunciado: parrafo('Firma del volumen: termina la integral que dejó la máquina. ¿Cuántos m³ entrega Los Andes en un turno?'),
         prefijo: 'V_B =',
         marcador: 'Fracción, decimal o expresión',
         verificar: valor(andes.volumen),
-        pista: parrafo('Cambia los límites: si ', tex('t=0'), ', ', tex('u=16'), '; si ', tex('t=3'), ', ', tex('u=25'), '. Queda ', tex('V_B = \\tfrac13\\left[u^{3/2}\\right]_{16}^{25}'), '.'),
+        pista: parrafo('Con ', tex('u = t^2+16'), ': ', tex('\\tfrac13\\left[u^{3/2}\\right]_{16}^{25}'), '. Con ', tex('u = \\sqrt{t^2+16}'), ': ', tex('\\left[\\tfrac{u^3}{3}\\right]_{4}^{5}'), '.'),
         solucion: parrafo(tex('V_B = \\tfrac13\\,(125 - 64) = \\tfrac{61}{3} \\approx 20.333\\ \\text{m}^3')),
-      },
-      {
-        id: 'cap2-vol-rio',
-        tipo: 'numero',
-        enunciado: parrafo('¿Y Planta El Río? ', tex('V_A = \\int_0^3 \\frac{30t}{t^2+1}\\,dt'), '. Puedes escribir el valor exacto con ', el('code', {}, 'ln'), ' o en decimal.'),
-        prefijo: 'V_A =',
-        marcador: 'p. ej. 4*ln(3) o un decimal',
-        verificar: valor(rio.volumen),
-        pista: parrafo(tex('u = t^2+1,\\ du = 2t\\,dt'), ', con límites de 1 a 10: ', tex('V_A = 15\\int_1^{10} \\frac{du}{u}'), '.'),
-        solucion: parrafo(tex('V_A = 15\\left[\\ln u\\right]_1^{10} = 15\\ln 10 \\approx 34.539\\ \\text{m}^3')),
       },
     ], ctxCap, anotar, () => decisionContrato());
 
@@ -205,46 +205,36 @@ export default {
       const cola = el('div', { class: 'cola-preguntas' });
       m2.append(
         encabezadoMision(2, MISIONES[MISION.GRUA],
-          'El fabricante de la grúa pide dos cálculos para certificar el motor y el amortiguador del cable. Ambos se resuelven por partes.'),
-        parrafo(tex('\\int u\\,dv = uv - \\int v\\,du'), ' · Regla ILATE para escoger ', tex('u'), ': Inversas, Logarítmicas, Algebraicas, Trigonométricas, Exponenciales.'),
+          'El fabricante de la grúa pide dos cálculos para certificar el motor y el amortiguador del cable.'),
         cola,
       );
       pagina.append(m2);
       m2.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
       encadenarPreguntas(cola, [
-        {
-          id: 'cap2-ilate',
-          tipo: 'opcion',
-          enunciado: parrafo('El calentamiento del motor se modela con ', tex('\\int x\\,e^{2x}\\,dx'), '. ¿Cómo eliges ', tex('u'), ' y ', tex('dv'), '?'),
-          opciones: [
-            { texto: 'u = e^{2x},\\ dv = x\\,dx' },
-            { texto: 'u = x,\\ dv = e^{2x}dx', correcta: true },
-            { texto: 'u = xe^{2x},\\ dv = dx' },
-            { texto: 'u = 1,\\ dv = xe^{2x}dx' },
-          ],
-          pista: parrafo('En ILATE, la función que aparece primero en la lista es ', tex('u'), '. ¿Qué va antes: algebraica o exponencial?'),
-          solucion: parrafo(tex('u = x\\ (\\text{algebraica}),\\ dv = e^{2x}dx \\;\\Rightarrow\\; du = dx,\\ v = \\tfrac12 e^{2x}')),
-        },
-        {
-          id: 'cap2-partes',
-          tipo: 'expresion',
-          enunciado: parrafo('Termina la integral ', tex('\\int x\\,e^{2x}\\,dx'), '. Puedes escribir el ', tex('+C'), ' o no.'),
-          prefijo: '\\int x e^{2x}dx =',
-          marcador: 'usa e^(2x) y * para multiplicar',
-          verificar: antiderivada(INTEGRALES.partes.f),
-          pista: parrafo(tex('uv - \\int v\\,du = \\tfrac{x}{2}e^{2x} - \\tfrac12\\int e^{2x}\\,dx')),
-          solucion: parrafo(tex('\\int x\\,e^{2x}\\,dx = \\tfrac{x}{2}e^{2x} - \\tfrac14 e^{2x} + C')),
-        },
+        retoMaquina({
+          id: 'cap2-maquina-partes',
+          maquina: MAQUINAS.partes,
+          enunciado: parrafo('El calentamiento del motor se modela con ', tex('\\int x\\,e^{2x}\\,dx'), '. Pásala por la máquina.'),
+          pista: parrafo('Es el producto de dos funciones distintas: por partes, ', tex('u'), ' es la que aparece primero en ILATE (Inversas, Logarítmicas, Algebraicas, Trigonométricas, Exponenciales).'),
+          solucion: parrafo(tex('u = x,\\ dv = e^{2x}dx \\;\\Rightarrow\\; \\int x\\,e^{2x}\\,dx = \\tfrac{x}{2}e^{2x} - \\tfrac14 e^{2x} + C')),
+        }),
+        retoMaquina({
+          id: 'cap2-maquina-ciclica',
+          maquina: MAQUINAS.ciclica,
+          enunciado: parrafo('El amortiguador hace que la oscilación del cable decaiga como ', tex('e^{-x}\\sin x'), '. Su integral necesita dos pasadas por la máquina.'),
+          pista: parrafo('Aplica partes dos veces escogiendo el mismo tipo de función como ', tex('u'), ': la trigonométrica las dos veces, o la exponencial las dos veces.'),
+          solucion: parrafo(tex('I = -e^{-x}\\sin x - e^{-x}\\cos x - I')),
+        }),
         {
           id: 'cap2-ciclica',
           tipo: 'expresion',
-          enunciado: parrafo('El amortiguador hace que la oscilación del cable decaiga como ', tex('e^{-x}\\sin x'), '. Encuentra la integral cíclica ', tex('\\int e^{-x}\\sin x\\,dx'), '.'),
+          enunciado: parrafo('Firma del amortiguador: despeja ', tex('I'), ' de la igualdad que dejó la máquina. ¿Cuánto vale ', tex('\\int e^{-x}\\sin x\\,dx'), '?'),
           prefijo: '\\int e^{-x}\\sin x\\,dx =',
           marcador: 'usa e^(-x), sin(x) y cos(x)',
           verificar: antiderivada(INTEGRALES.ciclica.f),
-          pista: parrafo('Aplica partes dos veces. La integral original vuelve a aparecer: pásala al otro lado de la igualdad y despéjala.'),
-          solucion: parrafo(tex('I = -e^{-x}\\sin x - e^{-x}\\cos x - I \\;\\Rightarrow\\; I = -\\tfrac{e^{-x}}{2}(\\sin x + \\cos x) + C')),
+          pista: parrafo('Pasa la ', tex('I'), ' de la derecha al lado izquierdo: ', tex('2I = -e^{-x}\\sin x - e^{-x}\\cos x'), '.'),
+          solucion: parrafo(tex('2I = -e^{-x}\\sin x - e^{-x}\\cos x \\;\\Rightarrow\\; I = -\\tfrac{e^{-x}}{2}(\\sin x + \\cos x) + C')),
         },
       ], ctxCap, anotar, (r) => { completarMision(MISION.GRUA, r); mision3(); });
     }
@@ -255,44 +245,35 @@ export default {
       const cola = el('div', { class: 'cola-preguntas' });
       m3s.append(
         encabezadoMision(3, MISIONES[MISION.TRIGONOMETRICAS],
-          'La vibradora que compacta el concreto y la compuerta de limpieza del taller piden integrales trigonométricas.'),
+          'La vibradora que compacta el concreto y la compuerta de limpieza del taller piden dos integrales más.'),
         cola,
       );
       pagina.append(m3s);
       m3s.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
       encadenarPreguntas(cola, [
-        {
-          id: 'cap2-trig-pot',
-          tipo: 'expresion',
-          enunciado: parrafo('La energía de la vibradora sigue ', tex('\\int \\sin^3 x\\,\\cos^2 x\\,dx'), '. Resuélvela.'),
-          prefijo: '\\int \\sin^3 x\\cos^2 x\\,dx =',
-          marcador: 'escribe cos(x)^3, no cos^3(x)',
-          verificar: antiderivada(INTEGRALES.potenciaTrig.f),
-          pista: parrafo('Guarda un ', tex('\\sin x'), ': ', tex('\\sin^3 x = (1-\\cos^2 x)\\sin x'), ' y usa ', tex('u = \\cos x'), '.'),
-          solucion: parrafo(tex('\\int (1-u^2)\\,u^2\\,(-du) = -\\tfrac{\\cos^3 x}{3} + \\tfrac{\\cos^5 x}{5} + C')),
-        },
-        {
-          id: 'cap2-trig-sust',
-          tipo: 'opcion',
-          enunciado: parrafo('La compuerta de limpieza es un cuarto de círculo de radio 3 dm. Su área es ', tex('\\int_0^3 \\sqrt{9-x^2}\\,dx'), '. ¿Qué sustitución usas?'),
-          opciones: [
-            { texto: 'x = 3\\tan\\theta' },
-            { texto: 'u = 9 - x^2' },
-            { texto: 'x = 3\\sec\\theta' },
-            { texto: 'x = 3\\sin\\theta', correcta: true },
-          ],
+        retoMaquina({
+          id: 'cap2-maquina-potencias',
+          maquina: MAQUINAS.potencias,
+          enunciado: parrafo('La energía de la vibradora sigue ', tex('\\int \\sin^3 x\\,\\cos^2 x\\,dx'), '. Pásala por la máquina.'),
+          pista: parrafo('Guarda un ', tex('\\sin x'), ': ', tex('\\sin^3 x = (1-\\cos^2 x)\\sin x'), '. ¿Qué función queda como ', tex('u'), '?'),
+          solucion: parrafo(tex('u = \\cos x \\;\\Rightarrow\\; -\\int (1-u^2)\\,u^2\\,du = -\\tfrac{\\cos^3 x}{3} + \\tfrac{\\cos^5 x}{5} + C')),
+        }),
+        retoMaquina({
+          id: 'cap2-maquina-compuerta',
+          maquina: MAQUINAS.compuerta,
+          enunciado: parrafo('La compuerta de limpieza es un cuarto de círculo de radio 3 dm. Su área es ', tex('\\int_0^3 \\sqrt{9-x^2}\\,dx'), '.'),
           pista: parrafo(tex('\\sqrt{a^2-x^2} \\to x = a\\sin\\theta;\\quad \\sqrt{a^2+x^2} \\to x = a\\tan\\theta;\\quad \\sqrt{x^2-a^2} \\to x = a\\sec\\theta')),
           solucion: parrafo(tex('x = 3\\sin\\theta \\;\\Rightarrow\\; \\sqrt{9-x^2} = 3\\cos\\theta,\\ dx = 3\\cos\\theta\\,d\\theta')),
-        },
+        }),
         {
           id: 'cap2-cuarto',
           tipo: 'numero',
-          enunciado: parrafo('Calcula el área de lámina de la compuerta en dm². Puedes escribir ', el('code', {}, 'pi'), '.'),
+          enunciado: parrafo('Firma de la compuerta: termina la integral que dejó la máquina. ¿Cuántos dm² de lámina lleva? Puedes escribir ', el('code', {}, 'pi'), '.'),
           prefijo: 'A =',
           marcador: 'p. ej. 5*pi/2 o un decimal',
           verificar: valor(INTEGRALES.cuartoCirculo.valor),
-          pista: parrafo('Límites: ', tex('x=0 \\to \\theta=0'), ', ', tex('x=3 \\to \\theta=\\tfrac{\\pi}{2}'), '. Queda ', tex('9\\int_0^{\\pi/2}\\cos^2\\theta\\,d\\theta'), ' y ', tex('\\cos^2\\theta = \\tfrac{1+\\cos 2\\theta}{2}'), '.'),
+          pista: parrafo('Usa ', tex('\\cos^2\\theta = \\tfrac{1+\\cos 2\\theta}{2}'), ' entre ', tex('0'), ' y ', tex('\\tfrac{\\pi}{2}'), '.'),
           solucion: parrafo(tex('9\\int_0^{\\pi/2}\\tfrac{1+\\cos 2\\theta}{2}\\,d\\theta = 9\\cdot\\tfrac{\\pi}{4} = \\tfrac{9\\pi}{4} \\approx 7.069\\ \\text{dm}^2')),
         },
       ], ctxCap, anotar, (r) => { completarMision(MISION.TRIGONOMETRICAS, r); mision4(); });
@@ -304,32 +285,28 @@ export default {
       const cola = el('div', { class: 'cola-preguntas' });
       m4.append(
         encabezadoMision(4, MISIONES[MISION.ADITIVO],
-          'El aditivo acelerante del concreto se dosifica con una tasa racional. Para integrarla, primero descomponla en fracciones parciales.'),
-        tex('\\frac{5x+7}{(x+1)(x+2)} = \\frac{A}{x+1} + \\frac{B}{x+2}', { bloque: true }),
+          'El aditivo acelerante del concreto se dosifica con una tasa racional: hay que integrarla para saber la dosis total.'),
         cola,
       );
       pagina.append(m4);
       m4.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
       encadenarPreguntas(cola, [
-        {
-          id: 'cap2-fp-a',
-          tipo: 'numero',
-          enunciado: parrafo('¿Cuánto vale ', tex('A'), '?'),
-          prefijo: 'A =',
-          marcador: 'Un número',
-          verificar: (v) => verificarNumero(v, INTEGRALES.fracciones.A),
-          pista: parrafo('Multiplica todo por ', tex('(x+1)(x+2)'), ': ', tex('5x+7 = A(x+2) + B(x+1)'), '. Luego reemplaza ', tex('x = -1'), '.'),
-          solucion: parrafo(tex('x=-1:\\ 2 = A \\;\\Rightarrow\\; A = 2;\\qquad x=-2:\\ -3 = -B \\;\\Rightarrow\\; B = 3')),
-        },
+        retoMaquina({
+          id: 'cap2-maquina-fracciones',
+          maquina: MAQUINAS.fracciones,
+          enunciado: parrafo('Pasa la tasa del aditivo por la máquina: ', tex('\\int \\frac{5x+7}{(x+1)(x+2)}\\,dx'), '.'),
+          pista: parrafo('Es un cociente de polinomios con el denominador ya factorizado. Al tapar ', tex('(x+1)'), ', la máquina evalúa el resto en ', tex('x = -1'), '.'),
+          solucion: parrafo(tex('5x+7 = A(x+2) + B(x+1);\\quad x=-1:\\ A = 2;\\quad x=-2:\\ B = 3')),
+        }),
         {
           id: 'cap2-fp-int',
           tipo: 'expresion',
-          enunciado: parrafo('Ahora integra la dosis: ', tex('\\int \\frac{5x+7}{(x+1)(x+2)}\\,dx'), '.'),
+          enunciado: parrafo('Firma de la dosis: integra lo que dejó la máquina, ', tex('\\int \\left(\\frac{2}{x+1} + \\frac{3}{x+2}\\right)dx'), '.'),
           prefijo: '\\int \\frac{5x+7}{(x+1)(x+2)}dx =',
           marcador: 'usa ln(...)',
           verificar: antiderivada(INTEGRALES.fracciones.f),
-          pista: parrafo('Con ', tex('x = -2'), ' obtienes ', tex('B'), '. Después, ', tex('\\int \\frac{A}{x+1}\\,dx = A\\ln|x+1|'), '.'),
+          pista: parrafo(tex('\\int \\frac{A}{x+a}\\,dx = A\\ln|x+a| + C'), '.'),
           solucion: parrafo(tex('\\int \\left(\\frac{2}{x+1} + \\frac{3}{x+2}\\right)dx = 2\\ln|x+1| + 3\\ln|x+2| + C')),
         },
       ], ctxCap, anotar, (r) => { completarMision(MISION.ADITIVO, r); cierre(); });
@@ -376,7 +353,7 @@ export default {
                 el('tr', {}, el('th', { scope: 'row' }, 'Sobrecosto del contrato'), el('td', {}, `−${millones(liq.sobrecosto)}`)),
                 el('tr', { class: 'fila-total' }, el('th', { scope: 'row' }, 'Pérdidas del capítulo'), el('td', {}, `−${millones(perdidas)}`)),
                 el('tr', {}, el('th', { scope: 'row' }, 'Reputación ganada'), el('td', {}, `+${repGanada}`)),
-                el('tr', {}, el('th', { scope: 'row' }, 'Preguntas acertadas'), el('td', {}, `${aciertos} de ${preguntas}`)),
+                el('tr', {}, el('th', { scope: 'row' }, 'Retos y preguntas acertados'), el('td', {}, `${aciertos} de ${preguntas}`)),
               ),
             ),
             estrellasNodo(estrellas, { animar: true }),

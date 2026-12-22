@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** versión 1.2.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo) y el capítulo 1 convertido en retos interactivos (Fase 2).
+**Estado:** versión 1.3.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2) y el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración).
 
 ### Sistema de recompensas
 
@@ -103,7 +103,8 @@ juego/
 │       │   ├── retos.js        Retos de las misiones 2 y 3: fichas de la sumatoria y cartas
 │       │   └── capitulo.js     Misiones 1-3 y la liquidación
 │       ├── cap2-taller/
-│       │   ├── logica.js       Plantas de concreto, contrato e integrales de referencia
+│       │   ├── logica.js       Plantas de concreto, contrato, integrales y máquinas de integrales
+│       │   ├── maquina.js      Reto de la máquina de integrales (tablero, banda y bandeja de salida)
 │       │   └── capitulo.js     Misiones 1-4, la decisión del contrato y la interventoría
 │       ├── cap3-planos/
 │       │   ├── logica.js       Perfil del lecho, nivel de equilibrio e integrales de referencia
@@ -147,10 +148,12 @@ El capítulo 1 se juega con las manos: cada misión es un reto interactivo y cie
 
 ### Capítulo 2: Taller de herramientas (Temas 2, 3 y 4)
 
-1. **El concreto del campamento (sustitución):** dos plantas entregan concreto con caudales distintos durante un turno de 3 h. El jugador escoge la sustitución, calcula los volúmenes por turno (Los Andes: 61/3 ≈ 20,333 m³; El Río: 15 ln 10 ≈ 34,539 m³) y **decide qué planta contratar** para 100 m³. Esta es la decisión apoyada en matemáticas: Los Andes es más barata por turno ($5,5 M frente a $8,0 M), pero El Río sale más barata por metro cúbico ($0,232 M frente a $0,270 M). Escoger Los Andes cuesta $3,9 M de sobrecosto; escoger El Río da +150 de reputación.
-2. **La grúa torre (por partes):** escoger u y dv con ILATE para ∫x·e^(2x) dx, resolverla y resolver la integral cíclica ∫e^(−x)·sen x dx.
-3. **Vibradora y compuerta (trigonométricas):** ∫sen³x·cos²x dx, la sustitución x = 3 sen θ y el área del cuarto de círculo ∫₀³ √(9 − x²) dx = 9π/4.
-4. **La dosis de aditivo (fracciones parciales):** (5x + 7)/((x + 1)(x + 2)) = 2/(x + 1) + 3/(x + 2) y su integral 2 ln|x + 1| + 3 ln|x + 2|.
+Cada integral pasa por la **máquina de integrales**: el jugador elige la herramienta en el tablero (sustitución, por partes, trigonométrica o fracciones parciales) y señala con el mouse, el dedo o el teclado la parte clave de la integral (u, dv, el cambio de variable, el factor que tapa). Si acierta, la integral se simplifica en la bandeja de salida; si no, la máquina se atasca y cobra la revisión técnica: con una herramienta equivocada explica por qué no encaja, y con una parte o carta equivocada muestra la integral complicada que produce. Cada misión cierra con una sola respuesta escrita ("firma del ingeniero").
+
+1. **El concreto del campamento (sustitución):** dos plantas entregan concreto con caudales distintos durante un turno de 3 h. En la máquina, El Río (u = t² + 1) da 15 ln 10 ≈ 34,539 m³ y Los Andes (u = t² + 16, o también u = √(t² + 16)) queda lista para la firma: V_B = 61/3 ≈ 20,333 m³. Luego el jugador **decide qué planta contratar** para 100 m³. Esta es la decisión apoyada en matemáticas: Los Andes es más barata por turno ($5,5 M frente a $8,0 M), pero El Río sale más barata por metro cúbico ($0,232 M frente a $0,270 M). Escoger Los Andes cuesta $3,9 M de sobrecosto; escoger El Río da +150 de reputación.
+2. **La grúa torre (por partes):** ∫x·e^(2x) dx con u = x (ILATE) y la integral cíclica ∫e^(−x)·sen x dx en dos pasadas con el mismo tipo de u, hasta que la integral original vuelve a aparecer. Firma: despejar I = −e^(−x)(sen x + cos x)/2.
+3. **Vibradora y compuerta (trigonométricas):** ∫sen³x·cos²x dx con u = cos x y la carta x = 3 sen θ para ∫₀³ √(9 − x²) dx. Firma: el área del cuarto de círculo, 9π/4.
+4. **La dosis de aditivo (fracciones parciales):** método de cubrimiento: al tapar cada factor del denominador aparece su coeficiente (A = 2, B = 3). Firma: 2 ln|x + 1| + 3 ln|x + 2|.
 5. **Interventoría:** cobra el sobrecosto del contrato, compara las plantas por metro cúbico y sella la fase completada (el campamento ya quedó construido en el panel de obra en vivo).
 
 ### Capítulo 3: Planos calibrados (Tema 5)
@@ -201,7 +204,7 @@ Son los ejemplos resueltos de las diapositivas del Tema 8, adaptados a la obra. 
    - `logica.js`: datos y cálculos puros (fáciles de probar en `tests/`).
    - `capitulo.js`: `export default { misiones: ['Título misión 1', …], montar(contenedor, ctx) { … } }`. La lista `misiones` arma el panel de obra en vivo.
 2. En `js/capitulos/index.js`, agrega `cargar: () => import('./capN-nombre/capitulo.js')` al capítulo.
-3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Un reto interactivo es una pregunta con `tipo: 'reto'`: su `montar(zona, { alEditar })` devuelve un widget `{ valor, mostrar, bloquear?, alCalificar? }` y su `verificar(valor)` puede responder `noCobrar` con un `mensaje`; la pregunta se encarga de intentos, cobros, pistas, racha, guardado y restauración (ver `js/capitulos/cap1-topografia/retos.js`). Al final llama a `cerrarFase(estado, 'capN', { fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima })` de `js/ui/mision.js` (calcula las estrellas por objetivos, guarda el resumen y lo celebra) y ofrece un botón que ejecute `ctx.alSalir()`.
+3. En `montar`, usa `encadenarPreguntas(cola, [cfg1, cfg2, …], { ...ctx, capitulo: 'capN' }, alResponder, alFinal)` de `js/ui/mision.js` para mostrar las preguntas de una misión una tras otra (o `crearPregunta` para una sola). Un reto interactivo es una pregunta con `tipo: 'reto'`: su `montar(zona, { alEditar })` devuelve un widget `{ valor, mostrar, bloquear?, alCalificar? }` y su `verificar(valor)` puede responder `noCobrar` con un `mensaje`; la pregunta se encarga de intentos, cobros, pistas, racha, guardado y restauración (ver `js/capitulos/cap1-topografia/retos.js`). Para que el jugador señale partes de una fórmula, márcalas con `\htmlData{pieza=id}{…}` (en una cadena JS, con doble barra) y dibújala con `tex(codigo, { piezas: true })` (KaTeX solo confía en `\htmlData` con esa opción); `js/capitulos/cap2-taller/maquina.js` es el ejemplo. Al final llama a `cerrarFase(estado, 'capN', { fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima })` de `js/ui/mision.js` (calcula las estrellas por objetivos, guarda el resumen y lo celebra) y ofrece un botón que ejecute `ctx.alSalir()`.
 4. Cuando termine cada misión, llama a `ctx.completarMision(indice)` (0 para la primera): el panel construye la parte de la obra que le toca y avisa al jugador. Si la fase debe mostrar más piezas, agrégalas en `PIEZAS` de `js/core/obra.js` (en el orden en que aparecen) y dibújalas en `js/ui/obra3d.js`.
 5. En el cierre, usa `faseCompletada(N)`, `estrellasNodo(estrellas, { animar: true })` y `objetivosNodo(cumplidos)`. `encabezadoMision` y `reglasGenerales` también están en `js/ui/mision.js` (ver el capítulo 2).
 
