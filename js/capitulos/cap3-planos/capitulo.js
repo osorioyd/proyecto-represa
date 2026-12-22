@@ -1,14 +1,19 @@
 // Capítulo 3 · Planos calibrados: integral definida, Teorema Fundamental del Cálculo y cambio de límites.
-// Misión 1: área del perfil del lecho (TFC) y decisión del nivel de la plataforma (corte = relleno).
-// Misión 2: el limnímetro: TFC parte 1 y sustitución con nuevos límites.
-// Misión 3: los pernos de anclaje: por partes con límites.
-// Misión 4: el drenaje: fracciones parciales con límites y una integral que combina técnicas.
+// Misión 1: área del perfil del lecho (TFC) y nivel de la plataforma; la excavadora nivela y lleva el balance ∫(p − h).
+// Misión 2: el limnímetro: engranajes de límites para V(t), la compuerta del tanque de prueba y el TFC.
+// Misión 3: los pernos de anclaje: la máquina del taller (por partes) y los engranajes de límites que no cambian.
+// Misión 4: el drenaje: engranajes de límites con fracciones parciales y con una sustitución que termina por partes.
+// Cada misión cierra con una respuesta escrita ("firma del ingeniero").
 // Cierre: se cobra el acarreo de tierra del nivel elegido y se analiza la decisión.
 
 import { el, tex, parrafo, millones, numero, numeroTex } from '../../ui/dom.js';
 import { crearGrafica } from '../../ui/grafica.js';
-import { verificarValor, verificarAntiderivada, verificarEquivalencia } from '../../core/respuestas.js';
+import { verificarValor, verificarEquivalencia } from '../../core/respuestas.js';
 import { encabezadoMision, reglasGenerales, estrellasNodo, faseCompletada, encadenarPreguntas, cerrarFase, objetivosNodo } from '../../ui/mision.js';
+import { retoMaquina } from '../cap2-taller/maquina.js';
+import { crearExcavadora } from './excavadora.js';
+import { retoEngranajes } from './engranajes.js';
+import { retoCompuerta } from './compuerta.js';
 import {
   PERFIL,
   NIVEL,
@@ -17,8 +22,10 @@ import {
   liquidarNivel,
   reputacionNivel,
   CALIBRACION,
+  COMPUERTA,
+  ENGRANAJES,
+  MAQUINA_ANCLAJE,
   ANCLAJE,
-  DRENAJE,
   SINTESIS,
 } from './logica.js';
 
@@ -88,6 +95,11 @@ export default {
           'Tres principios guían esta fase: ', el('strong', {}, 'el TFC es la ley'), ' (siempre ', tex('F(b) - F(a)'), '), ',
           el('strong', {}, 'nueva variable = nuevos límites'), ' y ', el('strong', {}, 'la evaluación lo abarca todo'), '.',
         ),
+        parrafo(
+          'En la obra te esperan la excavadora, que nivela la plataforma; la compuerta del tanque de prueba, que se programa ',
+          'con el reloj, y los engranajes de límites: se giran hasta que los límites de la variable nueva encajen. ',
+          'Cada misión cierra con una respuesta escrita, la firma del ingeniero.',
+        ),
         reglasGenerales(),
       ),
     );
@@ -108,33 +120,30 @@ export default {
 
     encadenarPreguntas(cola1, [
       {
-        id: 'cap3-antiderivada',
-        tipo: 'expresion',
-        enunciado: parrafo('Encuentra una antiderivada ', tex('P(x)'), ' del perfil ', tex('p(x)'), '. Puedes escribir el ', tex('+C'), ' o no.'),
-        prefijo: 'P(x) =',
-        marcador: 'usa ^ para potencias, p. ej. x^4/32 + ...',
-        verificar: (v) => verificarAntiderivada(ctx.compilar, v, PERFIL.f, { desde: 0.3, hasta: 5.7 }),
-        pista: parrafo('Desarrolla: ', tex('p(x) = 1 + \\tfrac{11x}{4} - \\tfrac{9x^2}{8} + \\tfrac{x^3}{8}'), ' y aplica la regla de la potencia término a término.'),
-        solucion: parrafo(tex(PERFIL.texF)),
-      },
-      {
         id: 'cap3-area',
         tipo: 'numero',
-        enunciado: parrafo('Con el TFC, ¿cuánto mide el área del perfil, ', tex('\\int_0^6 p(x)\\,dx'), ', en m²?'),
+        enunciado: parrafo(
+          'Firma del área: con el TFC, ¿cuánto mide el área del perfil, ', tex('\\int_0^6 p(x)\\,dx'),
+          ', en m²? Con ella se decide el nivel de la plataforma.',
+        ),
         prefijo: 'A =',
         marcador: 'Fracción, decimal o expresión',
         verificar: valor(PERFIL.area),
-        pista: parrafo(tex('A = P(6) - P(0)'), '. Cuidado con los signos al evaluar: ', tex('P(6) = 6 + \\tfrac{99}{2} - 81 + \\tfrac{81}{2}'), '.'),
-        solucion: parrafo(tex('A = P(6) - P(0) = 6 + 49.5 - 81 + 40.5 - 0 = 15\\ \\text{m}^2')),
+        pista: parrafo(
+          'Desarrolla ', tex('p(x) = 1 + \\tfrac{11x}{4} - \\tfrac{9x^2}{8} + \\tfrac{x^3}{8}'), ', integra término a término y evalúa ',
+          tex('A = P(6) - P(0)'), '. Cuidado con los signos: ', tex('P(6) = 6 + \\tfrac{99}{2} - 81 + \\tfrac{81}{2}'), '.',
+        ),
+        solucion: parrafo(tex(PERFIL.texF), '; ', tex('A = P(6) - P(0) = 6 + 49.5 - 81 + 40.5 - 0 = 15\\ \\text{m}^2')),
       },
     ], ctxCap, anotar, () => decisionNivel());
 
-    // ---------- Decisión: ¿a qué nivel se deja la plataforma? ----------
+    // ---------- Decisión: ¿a qué nivel se deja la plataforma? La excavadora la nivela ----------
     function decisionNivel() {
       let h = NIVEL_INICIAL;
       let trazos = [];
       const grafica = graficaDelPerfil('Nivel de la plataforma: corte y relleno');
       grafica.curva(PERFIL.f, { desde: PERFIL.a, hasta: PERFIL.b });
+      const excavadora = crearExcavadora(grafica);
       const salida = el('output', { class: 'valor-n valor-nivel', for: 'cap3-nivel' });
       const deslizador = el('input', {
         type: 'range', id: 'cap3-nivel', min: NIVEL.min, max: NIVEL.max, step: NIVEL.paso, value: h,
@@ -166,14 +175,22 @@ export default {
         if (!restaurada) memoria.guardar(CLAVE_NIVEL, nivel);
         h = nivel;
         deslizador.value = nivel;
-        pintar();
+        salida.textContent = metros(nivel);
         deslizador.disabled = true;
         botonFijar.disabled = true;
+        trazos.forEach((t) => t.remove());
+        trazos = [];
         confirmacion.hidden = false;
-        confirmacion.replaceChildren(el('p', { class: 'retro retro-ok' },
-          `Plataforma fijada a ${metros(nivel)}. La interventoría medirá el movimiento de tierras al cierre del capítulo.`));
-        completarMision(MISION.NIVEL, { restaurada });
-        mision2();
+        confirmacion.replaceChildren(el('p', { class: 'retro retro-aviso' }, `La excavadora está nivelando la plataforma a ${metros(nivel)}…`));
+        excavadora.excavar(nivel, {
+          inmediato: restaurada,
+          alTerminar: () => {
+            confirmacion.replaceChildren(el('p', { class: 'retro retro-ok' },
+              `Plataforma nivelada a ${metros(nivel)}. ${textoDesbalance(liquidarNivel(nivel))} La interventoría liquidará el acarreo al cierre del capítulo.`));
+            completarMision(MISION.NIVEL, { restaurada });
+            mision2();
+          },
+        });
       }
 
       const seccion = el('section', { class: 'decision', id: 'cap3-decision' },
@@ -194,7 +211,9 @@ export default {
               el('li', {}, el('span', { class: 'muestra-area muestra-relleno', 'aria-hidden': 'true' }), 'Relleno: el lecho está por debajo de ', tex('h')),
             ),
             parrafo('Pista de ingeniería: el corte y el relleno se compensan cuando ', tex('\\int_0^6 \\big(p(x) - h\\big)\\,dx = 0'), '.'),
+            parrafo('Al confirmar, la excavadora recorre el lecho y el contador lleva el balance de tierra hasta donde va.'),
             el('div', { class: 'acciones' }, botonFijar),
+            excavadora.contador,
             confirmacion,
           ),
         ),
@@ -212,7 +231,7 @@ export default {
       const cola = el('div', { class: 'cola-preguntas' });
       m2.append(
         encabezadoMision(2, MISIONES[MISION.CALIBRACION],
-          'El limnímetro registra cuánta agua ha pasado durante la prueba de una creciente. Hay que calibrarlo antes de confiar en sus lecturas.'),
+          'El limnímetro aún no está calibrado. Para probarlo hay que llenar el tanque de prueba con un volumen exacto, y la única referencia es el reloj de la compuerta.'),
         tex('V(t) = \\int_0^t 6s\\,e^{-s^2}\\,ds \\quad (\\text{miles de m}^3,\\ t \\text{ en horas})', { bloque: true }),
         cola,
       );
@@ -220,38 +239,36 @@ export default {
       m2.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
       encadenarPreguntas(cola, [
+        retoEngranajes({
+          id: 'cap3-engranajes-v',
+          config: ENGRANAJES.limnimetro,
+          enunciado: parrafo(
+            'Para escribir ', tex('V(t)'), ' sin integral usas ', tex('u = s^2'), '. Gira los engranajes hasta que los límites de ',
+            tex('u'), ' encajen con los de ', tex('s'), '.',
+          ),
+          pista: parrafo('Nueva variable = nuevos límites: evalúa ', tex('u = s^2'), ' en ', tex('s = 0'), ' y en ', tex('s = t'), '.'),
+          solucion: parrafo(tex('s = 0 \\Rightarrow u = 0;\\quad s = t \\Rightarrow u = t^2'), ', así que ', tex(ENGRANAJES.limnimetro.resultado.tex), '.'),
+        }),
+        retoCompuerta({
+          id: 'cap3-compuerta',
+          enunciado: parrafo(
+            `Abre la compuerta: el tanque de prueba debe recibir exactamente ${numero(COMPUERTA.objetivo, 3)} mil m³. `,
+            'Programa con el reloj la hora de cierre ', tex('T'), '.',
+          ),
+          pista: parrafo('Despeja ', tex('T'), ' de ', tex('V(T) = 3\\left(1 - e^{-T^2}\\right) = 2{,}684'), ': ', tex('T^2 = -\\ln\\!\\left(1 - \\tfrac{2{,}684}{3}\\right)'), '.'),
+          solucion: parrafo(tex('T^2 = -\\ln(0{,}1053) \\approx 2{,}25 \\;\\Rightarrow\\; T = 1{,}5\\ \\text{h}'), ', y ', tex('V(1{,}5) = 3\\left(1 - e^{-9/4}\\right) \\approx 2{,}684'), '.'),
+        }),
         {
           id: 'cap3-tfc',
           tipo: 'expresion',
-          enunciado: parrafo('El sensor de caudal marca la rapidez con que crece ', tex('V'), '. ¿Qué caudal marca en el instante ', tex('t'), '?'),
+          enunciado: parrafo(
+            'Firma del caudalímetro: marca la rapidez con que crece ', tex('V'), '. ¿Qué fórmula debe tener programada para el instante ', tex('t'), '?',
+          ),
           prefijo: "V'(t) =",
           marcador: 'Escribe en términos de t',
           verificar: (v) => verificarEquivalencia(ctx.compilar, v, ({ t }) => CALIBRACION.caudal(t), PUNTOS_PRUEBA_T),
           pista: parrafo('TFC, primera parte: ', tex('\\frac{d}{dt}\\int_a^t f(s)\\,ds = f(t)'), '. La derivada de la integral recupera la función.'),
           solucion: parrafo(tex("V'(t) = 6t\\,e^{-t^2}")),
-        },
-        {
-          id: 'cap3-limites',
-          tipo: 'opcion',
-          enunciado: parrafo('Para calcular ', tex('V(2)'), ' usas ', tex('u = s^2'), '. Si ', tex('s'), ' va de 0 a 2, ¿entre qué valores va ', tex('u'), '?'),
-          opciones: [
-            { texto: '0 \\le u \\le 2' },
-            { texto: '1 \\le u \\le 4' },
-            { texto: '0 \\le u \\le 4', correcta: true },
-            { texto: '0 \\le u \\le 16' },
-          ],
-          pista: parrafo('Nueva variable = nuevos límites: evalúa ', tex('u = s^2'), ' en ', tex('s = 0'), ' y en ', tex('s = 2'), '.'),
-          solucion: parrafo(tex('s = 0 \\Rightarrow u = 0;\\quad s = 2 \\Rightarrow u = 4')),
-        },
-        {
-          id: 'cap3-volumen',
-          tipo: 'numero',
-          enunciado: parrafo('¿Cuántos miles de m³ pasaron en las dos primeras horas, ', tex('V(2)'), '? Puedes escribir el valor exacto con ', el('code', {}, 'e'), '.'),
-          prefijo: 'V(2) =',
-          marcador: 'p. ej. 2*(1-e^(-3)) o un decimal',
-          verificar: valor(CALIBRACION.volumen),
-          pista: parrafo(tex('du = 2s\\,ds \\Rightarrow 6s\\,e^{-s^2}ds = 3e^{-u}du'), ', así que ', tex('V(2) = 3\\int_0^4 e^{-u}\\,du'), '.'),
-          solucion: parrafo(tex('V(2) = 3\\left[-e^{-u}\\right]_0^4 = 3\\left(1 - e^{-4}\\right) \\approx 2.945\\ \\text{miles de m}^3')),
         },
       ], ctxCap, anotar, (r) => { completarMision(MISION.CALIBRACION, r); mision3(); });
     }
@@ -263,45 +280,41 @@ export default {
       m3s.append(
         encabezadoMision(3, MISIONES[MISION.ANCLAJE],
           'Los pernos que amarran el muro a la roca van de 1 m a e m de profundidad. La carga que reparten se modela con x·ln x.'),
-        tex('\\int_1^e x\\ln x\\,dx \\qquad \\int_a^b u\\,dv = \\big[u\\,v\\big]_a^b - \\int_a^b v\\,du', { bloque: true }),
-        parrafo('Con ', tex('u = \\ln x'), ' y ', tex('dv = x\\,dx'), ': ', tex('du = \\tfrac{1}{x}dx'), ', ', tex('v = \\tfrac{x^2}{2}'), '.'),
+        tex('\\int_1^e x\\ln x\\,dx', { bloque: true }),
         cola,
       );
       pagina.append(m3s);
       m3s.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
       encadenarPreguntas(cola, [
-        {
-          id: 'cap3-partes-limites',
-          tipo: 'opcion',
-          enunciado: parrafo('La integral que queda, ', tex('\\int v\\,du = \\int \\tfrac{x}{2}\\,dx'), ', ¿entre qué límites se evalúa?'),
-          opciones: [
-            { texto: '\\text{de } 0 \\text{ a } 1' },
-            { texto: '\\text{de } 0 \\text{ a } e' },
-            { texto: '\\text{de } e \\text{ a } e^2' },
-            { texto: '\\text{de } 1 \\text{ a } e', correcta: true },
-          ],
-          pista: parrafo('La evaluación lo abarca todo: en por partes la variable no cambia, así que los límites tampoco.'),
-          solucion: parrafo('Los mismos límites originales: ', tex('\\int_1^e \\tfrac{x}{2}\\,dx'), '.'),
-        },
-        {
-          id: 'cap3-uv',
-          tipo: 'numero',
-          enunciado: parrafo('Evalúa el término ya integrado: ', tex('\\left[\\tfrac{x^2}{2}\\ln x\\right]_1^e'), '.'),
-          prefijo: '[uv]_1^e =',
-          marcador: 'p. ej. e^3/4 o un decimal',
-          verificar: valor(ANCLAJE.terminoUV),
-          pista: parrafo('Recuerda que ', tex('\\ln e = 1'), ' y ', tex('\\ln 1 = 0'), '.'),
-          solucion: parrafo(tex('\\tfrac{e^2}{2}\\cdot 1 - \\tfrac{1}{2}\\cdot 0 = \\tfrac{e^2}{2} \\approx 3.695')),
-        },
+        retoMaquina({
+          id: 'cap3-maquina-anclaje',
+          maquina: MAQUINA_ANCLAJE,
+          enunciado: parrafo('Lleva la integral a la máquina del taller: elige la herramienta y señala la parte que será ', tex('u'), '.'),
+          pista: parrafo('ILATE: entre una logarítmica y una algebraica, la logarítmica va primero como ', tex('u'), '.'),
+          solucion: parrafo('Por partes, con ', tex('u = \\ln x'), ' y ', tex('dv = x\\,dx'), ': ', tex('du = \\tfrac{dx}{x}'), ' y ', tex('v = \\tfrac{x^2}{2}'), '.'),
+        }),
+        retoEngranajes({
+          id: 'cap3-engranajes-partes',
+          config: ENGRANAJES.partes,
+          enunciado: parrafo(
+            'La máquina dejó los límites en blanco. Gira los engranajes hasta que encajen los límites del término ', tex('[uv]'),
+            ' y de la integral que queda.',
+          ),
+          pista: parrafo('La evaluación lo abarca todo: en por partes, ', tex('u = \\ln x'), ' no es una variable nueva; la integral sigue en ', tex('x'), '.'),
+          solucion: parrafo('Los mismos límites originales: ', tex(ENGRANAJES.partes.resultado.tex), '.'),
+        }),
         {
           id: 'cap3-anclaje',
           tipo: 'numero',
-          enunciado: parrafo('¿Cuál es la carga total, ', tex('\\int_1^e x\\ln x\\,dx'), '?'),
+          enunciado: parrafo('Firma de la carga: termina lo que dejaron la máquina y los engranajes. ¿Cuánto vale ', tex('\\int_1^e x\\ln x\\,dx'), '?'),
           prefijo: '\\int_1^e x\\ln x\\,dx =',
           marcador: 'Valor exacto o decimal',
           verificar: valor(ANCLAJE.valor),
-          pista: parrafo(tex('\\int_1^e \\tfrac{x}{2}\\,dx = \\left[\\tfrac{x^2}{4}\\right]_1^e = \\tfrac{e^2 - 1}{4}'), '. Réstalo del término ', tex('[uv]'), '.'),
+          pista: parrafo(
+            tex('\\left[\\tfrac{x^2}{2}\\ln x\\right]_1^e = \\tfrac{e^2}{2}'), ' (', tex('\\ln e = 1'), ', ', tex('\\ln 1 = 0'), ') y ',
+            tex('\\int_1^e \\tfrac{x}{2}\\,dx = \\left[\\tfrac{x^2}{4}\\right]_1^e = \\tfrac{e^2 - 1}{4}'), '. Réstalos.',
+          ),
           solucion: parrafo(tex('\\tfrac{e^2}{2} - \\tfrac{e^2 - 1}{4} = \\tfrac{e^2 + 1}{4} \\approx 2.097')),
         },
       ], ctxCap, anotar, (r) => { completarMision(MISION.ANCLAJE, r); mision4(); });
@@ -313,44 +326,44 @@ export default {
       const cola = el('div', { class: 'cola-preguntas' });
       m4.append(
         encabezadoMision(4, MISIONES[MISION.DRENAJE],
-          'Bajo la losa van tubos de drenaje para que el agua no levante los cimientos. El último cálculo combina varias herramientas.'),
+          'Bajo la losa van tubos de drenaje para que el agua no levante los cimientos. Cada cambio de variable trae sus propios límites.'),
         cola,
       );
       pagina.append(m4);
       m4.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
       encadenarPreguntas(cola, [
-        {
-          id: 'cap3-drenaje',
-          tipo: 'numero',
-          enunciado: parrafo('La pérdida de presión en el dren es ', tex('\\int_2^3 \\frac{dx}{x^2 - 1}'), '. Calcúlala con fracciones parciales.'),
-          prefijo: '\\int_2^3 \\frac{dx}{x^2-1} =',
-          marcador: 'p. ej. ln(2)/3 o un decimal',
-          verificar: valor(DRENAJE.valor),
-          pista: parrafo(tex('\\frac{1}{x^2-1} = \\frac{1/2}{x-1} - \\frac{1/2}{x+1}'), '. La variable no cambia: los límites siguen siendo 2 y 3 hasta el final.'),
-          solucion: parrafo(tex('\\left[\\tfrac12\\ln|x-1| - \\tfrac12\\ln|x+1|\\right]_2^3 = \\tfrac12\\ln\\tfrac{3}{2} \\approx 0.2027')),
-        },
-        {
-          id: 'cap3-sintesis-limites',
-          tipo: 'opcion',
-          enunciado: parrafo('El concreto del dado de anclaje se calcula con ', tex('\\int_1^4 e^{\\sqrt{x}}\\,dx'), '. Con ', tex('u = \\sqrt{x}'), ', ¿cuáles son los nuevos límites?'),
-          opciones: [
-            { texto: '1 \\le u \\le 4' },
-            { texto: '1 \\le u \\le 2', correcta: true },
-            { texto: '0 \\le u \\le 2' },
-            { texto: '1 \\le u \\le 16' },
-          ],
+        retoEngranajes({
+          id: 'cap3-engranajes-drenaje',
+          config: ENGRANAJES.drenaje,
+          enunciado: parrafo(
+            'La pérdida de presión en el dren es ', tex('\\int_2^3 \\frac{dx}{x^2 - 1}'), '. Las fracciones parciales la separan en dos ',
+            'integrales, cada una con su variable nueva. Gira los cuatro engranajes hasta que encajen.',
+          ),
+          pista: parrafo('Evalúa ', tex('w = x - 1'), ' y ', tex('z = x + 1'), ' en ', tex('x = 2'), ' y en ', tex('x = 3'), '.'),
+          solucion: parrafo(tex('w: 1 \\to 2,\\quad z: 3 \\to 4'), ', así que ', tex(ENGRANAJES.drenaje.resultado.tex), '.'),
+        }),
+        retoEngranajes({
+          id: 'cap3-engranajes-sintesis',
+          config: ENGRANAJES.sintesis,
+          enunciado: parrafo(
+            'El concreto del dado de anclaje se calcula con ', tex('\\int_1^4 e^{\\sqrt{x}}\\,dx'), '. Con ', tex('u = \\sqrt{x}'),
+            ', gira los engranajes hasta que encajen los límites nuevos.',
+          ),
           pista: parrafo('Evalúa ', tex('u = \\sqrt{x}'), ' en ', tex('x = 1'), ' y en ', tex('x = 4'), '.'),
-          solucion: parrafo(tex('x = 1 \\Rightarrow u = 1;\\quad x = 4 \\Rightarrow u = 2')),
-        },
+          solucion: parrafo(tex('x = 1 \\Rightarrow u = 1;\\quad x = 4 \\Rightarrow u = 2'), ': ', tex(ENGRANAJES.sintesis.resultado.tex), '.'),
+        }),
         {
           id: 'cap3-sintesis',
           tipo: 'numero',
-          enunciado: parrafo('Calcula ', tex('\\int_1^4 e^{\\sqrt{x}}\\,dx'), '. Primero sustitución, luego por partes.'),
+          enunciado: parrafo('Firma del concreto: termina la integral que dejaron los engranajes. ¿Cuánto vale ', tex('\\int_1^4 e^{\\sqrt{x}}\\,dx'), '?'),
           prefijo: '\\int_1^4 e^{\\sqrt{x}}dx =',
           marcador: 'Valor exacto o decimal',
           verificar: valor(SINTESIS.valor),
-          pista: parrafo(tex('u = \\sqrt{x},\\ dx = 2u\\,du \\Rightarrow \\int_1^2 2u\\,e^u\\,du = \\big[2u\\,e^u\\big]_1^2 - \\int_1^2 2e^u\\,du')),
+          pista: parrafo(
+            'Por partes, derivando ', tex('2u'), ' e integrando ', tex('e^u'), ': ',
+            tex('\\int_1^2 2u\\,e^u\\,du = \\big[2u\\,e^u\\big]_1^2 - \\int_1^2 2e^u\\,du'), '.',
+          ),
           solucion: parrafo(tex('\\big(4e^2 - 2e\\big) - \\big(2e^2 - 2e\\big) = 2e^2 \\approx 14.778')),
         },
       ], ctxCap, anotar, (r) => { completarMision(MISION.DRENAJE, r); cierre(); });
@@ -385,7 +398,7 @@ export default {
                 el('tr', {}, el('th', { scope: 'row' }, `Acarreo × ${millones(COSTO_DESBALANCE)}/m²`), el('td', {}, `−${millones(liq.costo)}`)),
                 el('tr', { class: 'fila-total' }, el('th', { scope: 'row' }, 'Pérdidas del capítulo'), el('td', {}, `−${millones(perdidas)}`)),
                 el('tr', {}, el('th', { scope: 'row' }, 'Reputación ganada'), el('td', {}, `+${repGanada}`)),
-                el('tr', {}, el('th', { scope: 'row' }, 'Preguntas acertadas'), el('td', {}, `${aciertos} de ${preguntas}`)),
+                el('tr', {}, el('th', { scope: 'row' }, 'Retos y preguntas acertados'), el('td', {}, `${aciertos} de ${preguntas}`)),
               ),
             ),
             estrellasNodo(estrellas, { animar: true }),

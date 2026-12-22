@@ -732,6 +732,77 @@ button { font: inherit; }
   .banda-corriendo .banda::after, .maquina-atascada .banda, .maquina-bandeja { animation: none; }
 }
 
+/* ---------- Capítulo 3: la excavadora, la compuerta y los engranajes de límites ---------- */
+.g-relleno-hecho { fill: color-mix(in srgb, var(--marca) 50%, var(--tinta)); fill-opacity: 0.45; stroke: none; }
+.g-plataforma { stroke: var(--tinta); stroke-width: 3.5; stroke-linecap: round; }
+.excavadora-oruga, .excavadora-cucharon { fill: var(--tinta); }
+.excavadora-cuerpo { fill: var(--marca); }
+.excavadora-cabina { fill: var(--rio-suave); stroke: var(--tinta); stroke-width: 1.5; }
+.excavadora-brazo { fill: none; stroke: var(--marca); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.contador-balance { display: grid; gap: 6px; padding: 10px 14px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--papel); }
+.contador-titulo { margin: 0; font: 600 0.8rem var(--f-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tinta-suave); }
+.contador-balance dl, .compuerta-lecturas { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; align-items: baseline; }
+.contador-balance dt, .compuerta-lecturas dt { color: var(--tinta-suave); font-size: 0.9rem; }
+.contador-balance dd, .compuerta-lecturas dd { margin: 0; font: 600 0.95rem var(--f-datos); text-align: right; font-variant-numeric: tabular-nums; }
+
+.compuerta { display: grid; gap: 14px; }
+.compuerta-escena { display: grid; grid-template-columns: minmax(0, 2fr) minmax(150px, 1fr); gap: 14px; align-items: start; }
+.compuerta-tanque { display: grid; gap: 8px; justify-items: center; }
+.compuerta-lecturas { width: 100%; }
+.compuerta-nota { margin: 0; color: var(--tinta-suave); font-size: 0.92rem; }
+.tanque { width: 100%; max-width: 190px; height: auto; }
+.tanque-pared { fill: none; stroke: var(--tinta); stroke-width: 3; }
+.tanque-agua { fill: color-mix(in srgb, var(--rio) 55%, transparent); }
+.tanque-tubo { fill: var(--tinta-suave); }
+.tanque-compuerta { fill: var(--peligro); transform-box: fill-box; transition: transform 0.3s ease, fill 0.3s ease; }
+.tanque-abierto .tanque-compuerta { fill: var(--ok); transform: translateY(-4px) scaleY(0.4); }
+.tanque-chorro { fill: color-mix(in srgb, var(--rio) 45%, transparent); opacity: 0; transition: opacity 0.2s ease; }
+.tanque-abierto .tanque-chorro { opacity: 1; }
+.tanque-objetivo { stroke: var(--peligro); stroke-width: 2; stroke-dasharray: 6 4; }
+.tanque-etiqueta { font: 600 11px var(--f-datos); fill: var(--peligro); }
+.g-acumulado { fill: color-mix(in srgb, var(--rio) 35%, transparent); stroke: none; }
+.g-cierre { stroke: var(--peligro); stroke-width: 2.5; stroke-dasharray: 8 5; }
+
+.engranajes { display: grid; gap: 14px; }
+.engranajes-cambio { margin: 0; color: var(--tinta-suave); }
+.engranajes-integral { padding: 10px 14px; border-radius: var(--radio); background: var(--superficie); border: 1px solid var(--linea); overflow-x: auto; }
+.engranajes-pares { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.par-engranajes { display: grid; gap: 6px; justify-items: center; padding: 10px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); }
+.par-titulo { margin: 0; justify-self: start; font-weight: 600; }
+.par-titulo span { font-weight: 400; color: var(--tinta-suave); }
+.engranajes-dibujo { width: 100%; max-width: 230px; height: auto; touch-action: none; user-select: none; }
+.engranaje-fijo, .engranaje-movil, .engranaje-giro { transform-box: view-box; }
+.engranaje-fijo, .engranaje-movil { transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.6, 1); }
+.engranaje-movil { cursor: grab; }
+.engranaje-cuerpo { fill: color-mix(in srgb, var(--tinta-suave) 20%, var(--superficie)); stroke: var(--tinta-suave); stroke-width: 1.5; }
+.engranaje-movil .engranaje-cuerpo { fill: color-mix(in srgb, var(--marca) 20%, var(--superficie)); stroke: var(--marca); }
+.engranaje-eje { fill: var(--tinta-suave); }
+.engranaje-etiqueta, .engranaje-origen { font: 600 11px var(--f-datos); fill: var(--tinta); }
+.engranaje-ventana { fill: none; stroke: var(--rio); stroke-width: 2; pointer-events: none; }
+.par-controles { display: flex; align-items: center; gap: 8px; }
+.girar { min-width: 44px; min-height: 44px; padding: 0 10px; }
+.engranaje-valor { min-width: 7ch; text-align: center; font: 600 1rem var(--f-datos); }
+.par-errado { border-color: var(--peligro); background: var(--peligro-fondo); }
+.par-errado .engranaje-movil .engranaje-cuerpo { stroke: var(--peligro); }
+.par-errado .engranaje-movil .engranaje-giro { animation: rechinar 0.45s ease; }
+.engranajes-encajados .par-engranajes { border-color: var(--ok); }
+.engranajes-encajados .engranaje-cuerpo, .engranajes-encajados .engranaje-ventana { stroke: var(--ok); }
+.engranajes-girando .engranaje-movil .engranaje-giro { animation: engranar 1.2s ease-in-out; }
+.engranajes-girando .engranaje-fijo .engranaje-giro { animation: engranar-fijo 1.2s ease-in-out; }
+.engranajes-bloqueados .engranaje-movil { cursor: default; }
+.engranajes-bandeja { padding: 10px 14px; border-radius: var(--radio); border: 1px solid var(--ok); background: var(--ok-fondo); overflow-x: auto; animation: bandeja-sale 0.35s ease-out; }
+/* El engranaje fijo es más chico: gira 40/32 de vuelta por cada vuelta del otro, en sentido contrario. */
+@keyframes engranar { to { transform: rotate(-360deg); } }
+@keyframes engranar-fijo { to { transform: rotate(450deg); } }
+@keyframes rechinar { 0%, 100% { transform: none; } 25% { transform: rotate(-7deg); } 50% { transform: rotate(5deg); } 75% { transform: rotate(-3deg); } }
+@media (max-width: 720px) {
+  .compuerta-escena { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .engranaje-fijo, .engranaje-movil, .tanque-compuerta, .tanque-chorro { transition: none; }
+  .engranajes-girando .engranaje-giro, .par-errado .engranaje-giro, .engranajes-bandeja { animation: none; }
+}
+
 /* Confeti de celebración (js/ui/celebracion.js): cada pieza trae su posición, tamaño, color y tiempos en variables. */
 .confeti-capa { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
 .confeti {
