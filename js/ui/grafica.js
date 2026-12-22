@@ -20,7 +20,7 @@ export function svg(etiqueta, atributos = {}) {
 /** Valores múltiplos de `paso` dentro de [desde, hasta], para la cuadrícula y las marcas de los ejes. */
 function marcas(desde, hasta, paso) {
   const lista = [];
-  for (let k = Math.ceil(desde / paso); k * paso <= hasta; k += 1) lista.push(k * paso);
+  for (let k = Math.ceil(desde / paso); k * paso <= hasta; k += 1) lista.push(k * paso || 0); // sin «-0» en el eje
   return lista;
 }
 

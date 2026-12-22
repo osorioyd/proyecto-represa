@@ -1,6 +1,8 @@
 // Capítulo 4 · Embalse y cableado: áreas entre curvas, longitudes de arco y el pedido del cable.
 // Módulo puro (sin DOM), probado en tests/cap4-logica.test.js.
 
+import { ajustarARejilla, enRejilla } from '../../core/rejilla.js';
+
 export const COSTO_METRO_SOBRANTE = 0.2; // M COP por metro de cable que se compra de más
 export const COSTO_METRO_FALTANTE = 0.5; // M COP por metro que hay que traer con urgencia
 export const COSTO_PEDIDO_URGENTE = 3; // M COP fijos: flete urgente y cuadrilla parada esperando el cable
@@ -77,18 +79,7 @@ export const reputacionPedido = (liq) => (liq.esOptimo ? REP_PEDIDO_OPTIMO : 0);
 
 const EPS = 1e-9;
 
-/** Lleva un valor arrastrado al punto más cercano de la rejilla { min, max, paso }, dentro de sus bordes. */
-export function ajustarARejilla(valor, { min, max, paso }) {
-  const pasos = Math.round((Math.min(max, Math.max(min, valor)) - min) / paso);
-  return Math.round((min + pasos * paso) * 1000) / 1000;
-}
-
-/** ¿Es `valor` un número de la rejilla { min, max, paso } (como los que entrega un control deslizante)? */
-function enRejilla(valor, { min, max, paso }) {
-  if (typeof valor !== 'number' || !Number.isFinite(valor) || valor < min - EPS || valor > max + EPS) return false;
-  const pasos = (valor - min) / paso;
-  return Math.abs(pasos - Math.round(pasos)) < 1e-6;
-}
+export { ajustarARejilla }; // los retos de este capítulo lo importan desde aquí
 
 // ---------- Misiones 1 y 2: arrastrar el nivel del agua ----------
 

@@ -8,7 +8,7 @@ import { el, numero, millones } from '../../ui/dom.js';
 import { crearGrafica, svg } from '../../ui/grafica.js';
 import { sonar, SONIDO } from '../../ui/sonido.js';
 import { CAMINO, CINTA, longitudPoligonal, puntosDeCinta, revisarCinta } from './logica.js';
-import { crearBandeja, sacudir } from './arrastre.js';
+import { crearBandeja, sacudir } from '../../ui/arrastre.js';
 
 const MINUTOS_POR_PUNTO = 20;
 const RADIO_TOQUE = 1.5 * CINTA.paso; // un toque así de cerca de un punto lo quita

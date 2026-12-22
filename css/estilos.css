@@ -847,6 +847,29 @@ button { font: inherit; }
   .reserva-relleno { transition: none; }
 }
 
+/* ---------- Capítulo 5: el torno ---------- */
+.reto-torno { display: grid; gap: 12px; }
+.torno-mesa { display: grid; grid-template-columns: minmax(0, 3fr) minmax(220px, 2fr); gap: 12px; align-items: start; }
+.torno-editor { display: grid; gap: 8px; }
+.torno-controles { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.torno-lectura { min-width: 18ch; text-align: center; font: 600 0.9rem var(--f-datos); }
+.torno-solido { fill: color-mix(in srgb, var(--marca) 22%, transparent); stroke: none; }
+.torno-disco { fill: none; stroke: color-mix(in srgb, var(--marca) 45%, transparent); stroke-width: 0.8; pointer-events: none; }
+.torno-perfil { stroke: var(--marca); stroke-width: 2.5; }
+.torno-perfil-interior { stroke: var(--rio); stroke-dasharray: 7 4; }
+.torno-punto { fill: var(--marca); stroke: var(--superficie); stroke-width: 2; cursor: ns-resize; }
+.torno-punto-elegido { stroke: var(--rio); stroke-width: 4; }
+.torno-punto-errado { fill: var(--peligro); }
+.torno-fijo { fill: var(--tinta); }
+.torno-3d { min-height: 220px; display: grid; place-items: center; border: 1px solid var(--linea); border-radius: var(--radio);
+  background: radial-gradient(circle at 50% 35%, var(--superficie), var(--fondo-bajo)); overflow: hidden; }
+.torno-3d canvas { display: block; width: 100%; height: 220px; }
+.torno-3d-aviso { margin: 0; padding: 12px; color: var(--tinta-suave); font-size: 0.9rem; text-align: center; }
+.tanque-estado { margin: 0; padding: 8px 12px; border-radius: var(--radio); }
+@media (max-width: 720px) {
+  .torno-mesa { grid-template-columns: 1fr; }
+}
+
 /* Confeti de celebración (js/ui/celebracion.js): cada pieza trae su posición, tamaño, color y tiempos en variables. */
 .confeti-capa { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
 .confeti {
