@@ -19,6 +19,23 @@ const nivelDelFondo = (porcentaje) => {
   return 'bajo';
 };
 
+/**
+ * Cifras flotantes entre dos lecturas del estado ({ fondo, reputacion, partida }): lo que baja o sube el fondo
+ * (errores y pistas restan; los bonos de imprevistos y encargos suman) y la reputación ganada. Una partida nueva
+ * (reiniciar o empezar de nuevo) no es un cambio que anunciar.
+ */
+export function cifrasDelCambio(anterior, actual) {
+  if (anterior.partida !== actual.partida) return { fondo: null, reputacion: null };
+  const cambioFondo = actual.fondo - anterior.fondo;
+  const ganancia = actual.reputacion - anterior.reputacion;
+  return {
+    fondo: Math.abs(cambioFondo) > CAMBIO_MINIMO
+      ? { texto: `${cambioFondo > 0 ? '+' : '−'}${millones(Math.abs(cambioFondo))}`, tipo: cambioFondo > 0 ? 'sube' : 'baja' }
+      : null,
+    reputacion: ganancia > 0 ? { texto: `+${ganancia.toLocaleString('es-CO')}`, tipo: 'sube' } : null,
+  };
+}
+
 function mostrarDelta(item, texto, tipo) {
   const chip = el('span', { class: `delta delta-${tipo}`, 'aria-hidden': 'true' }, texto);
   item.append(chip);
@@ -105,7 +122,8 @@ export function iniciarHud(estado, { alQuebrar }) {
     nombre: document.getElementById('hud-rango'),
     barra: document.getElementById('hud-rango-barra'),
   };
-  let anterior = { fondo: estado.fondo, reputacion: estado.reputacion };
+  const lectura = () => ({ fondo: estado.fondo, reputacion: estado.reputacion, partida: estado.partida });
+  let anterior = lectura();
 
   function pintar() {
     const porcentaje = Math.max(0, Math.min(100, (estado.fondo / FONDO_INICIAL) * 100));
@@ -115,17 +133,17 @@ export function iniciarHud(estado, { alQuebrar }) {
     valorReputacion.textContent = estado.reputacion.toLocaleString('es-CO');
     pintarRango(estado.reputacion, rango);
 
-    const gasto = anterior.fondo - estado.fondo;
-    const ganancia = estado.reputacion - anterior.reputacion;
-    if (gasto > CAMBIO_MINIMO) {
-      mostrarDelta(itemFondo, `−${millones(gasto)}`, 'baja');
+    const actual = lectura();
+    const cifras = cifrasDelCambio(anterior, actual);
+    if (cifras.fondo) {
+      mostrarDelta(itemFondo, cifras.fondo.texto, cifras.fondo.tipo);
       pulsar(itemFondo);
     }
-    if (ganancia > 0) {
-      mostrarDelta(itemReputacion, `+${ganancia.toLocaleString('es-CO')}`, 'sube');
+    if (cifras.reputacion) {
+      mostrarDelta(itemReputacion, cifras.reputacion.texto, cifras.reputacion.tipo);
       pulsar(itemReputacion);
     }
-    anterior = { fondo: estado.fondo, reputacion: estado.reputacion };
+    anterior = actual;
     if (estado.enQuiebra) alQuebrar();
   }
 

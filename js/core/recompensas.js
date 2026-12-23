@@ -71,7 +71,8 @@ const fases = ({ capitulos }) => Object.entries(capitulos ?? {});
 const totalFases = (c) => fases(c).length;
 const algunaFase = (c, condicion) => fases(c).some(([, resumen]) => condicion(resumen));
 const contarFases = (c, condicion) => fases(c).filter(([, resumen]) => condicion(resumen)).length;
-const estrellasTotales = (c) => fases(c).reduce((total, [, resumen]) => total + (resumen.estrellas ?? 0), 0);
+/** Estrellas de toda la obra: la suma de las de cada fase terminada. Recibe { capitulos }. */
+export const estrellasTotales = (c) => fases(c).reduce((total, [, resumen]) => total + (resumen.estrellas ?? 0), 0);
 const usoPistas = ({ bitacora }, capitulo) => (bitacora ?? []).some(
   (r) => r.capitulo === capitulo && typeof r.motivo === 'string' && r.motivo.startsWith(MOTIVO_PISTA),
 );

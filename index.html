@@ -39,8 +39,13 @@
         <path d="M2 26 L10 10 L16 18 L22 6 L30 26 Z" fill="var(--ladera)"/>
         <path d="M2 26 Q 9 22 16 26 T 30 26 L30 30 L2 30 Z" fill="var(--rio)"/>
       </svg>
-      <span>Proyecto Represa</span>
+      <span class="hud-nombre">Proyecto Represa</span>
     </div>
+    <nav class="hud-nav" aria-label="Navegación principal">
+      <button type="button" id="nav-inicio" class="nav-lugar">Inicio</button>
+      <button type="button" id="nav-mapa" class="nav-lugar">Mapa</button>
+      <span id="nav-fase" class="nav-lugar" hidden></span>
+    </nav>
     <div class="hud-datos">
       <div class="hud-item">
         <span class="hud-etiqueta">Fondo</span>
@@ -80,7 +85,7 @@
   </main>
 
   <footer class="pie">
-    ACA Cálculo Integral · CUN · Versión 1.7.0
+    ACA Cálculo Integral · CUN · Versión 1.8.0
   </footer>
 </body>
 </html>

@@ -7,7 +7,7 @@ import { mostrarAviso } from './aviso.js';
 import { sonar, SONIDO } from './sonido.js';
 import { lanzarConfeti } from './celebracion.js';
 import { descargarCertificado } from './certificado.js';
-import { LOGROS, ESTRELLAS_MAXIMAS, logrosNuevos, rangoPorReputacion } from '../core/recompensas.js';
+import { LOGROS, ESTRELLAS_MAXIMAS, logrosNuevos, rangoPorReputacion, estrellasTotales } from '../core/recompensas.js';
 
 const CONFETI_INSIGNIA = 60;
 
@@ -19,7 +19,6 @@ const contextoDeLogros = (estado) => ({
 });
 
 const buscarLogro = (id) => LOGROS.find((l) => l.id === id);
-const estrellasGanadas = (estado) => Object.values(estado.capitulos).reduce((total, c) => total + (c.estrellas ?? 0), 0);
 const insigniasGanadas = (estado) => Object.keys(estado.perfil.logros).length;
 
 function celebrarInsignias(ids) {
@@ -39,19 +38,23 @@ function celebrarAscenso(rango) {
 
 /**
  * Vigila la partida real: desbloquea insignias y celebra los ascensos de rango.
- * Lo que ya se cumplía al abrir el juego (partidas de versiones anteriores) se registra en silencio.
+ * Lo que ya se cumplía al abrir el juego, al cambiar de jugador o al reiniciar (otra partida) se registra en silencio.
  */
 export function iniciarCarrera(estado) {
   const desbloquear = () => estado.desbloquearLogros(logrosNuevos(contextoDeLogros(estado), estado.perfil.logros));
   desbloquear();
   let rangoAnterior = rangoPorReputacion(estado.reputacion).actual;
+  let partidaAnterior = estado.partida;
   estado.suscribir(() => {
     const { actual } = rangoPorReputacion(estado.reputacion);
-    const subio = actual.desde > rangoAnterior.desde;
-    rangoAnterior = actual; // se actualiza antes de desbloquear: desbloquear vuelve a avisar a los suscriptores
+    const otraPartida = estado.partida !== partidaAnterior;
+    const subio = !otraPartida && actual.desde > rangoAnterior.desde;
+    // Se actualizan antes de desbloquear: desbloquear vuelve a avisar a los suscriptores.
+    rangoAnterior = actual;
+    partidaAnterior = estado.partida;
     if (subio) celebrarAscenso(actual);
     const nuevas = desbloquear();
-    if (nuevas.length > 0) celebrarInsignias(nuevas);
+    if (nuevas.length > 0 && !otraPartida) celebrarInsignias(nuevas);
   });
 }
 
@@ -87,7 +90,7 @@ export function seccionCarrera(estado) {
         ? `Te faltan ${faltan.toLocaleString('es-CO')} de reputación para ${siguiente.nombre}.`
         : 'Llegaste al rango máximo de la obra.'),
       el('dl', { class: 'lecturas carrera-datos' },
-        dato('Estrellas', `${estrellasGanadas(estado)} de ${ESTRELLAS_MAXIMAS}`),
+        dato('Estrellas', `${estrellasTotales(estado)} de ${ESTRELLAS_MAXIMAS}`),
         dato('Mejor racha', mejorRacha),
         dato('Insignias', `${insigniasGanadas(estado)} de ${LOGROS.length}`)),
     ),
@@ -99,7 +102,7 @@ function datosCertificado(estado) {
   return {
     nombre: estado.perfil.nombre,
     rango: rangoPorReputacion(estado.reputacion).actual.nombre,
-    estrellas: estrellasGanadas(estado),
+    estrellas: estrellasTotales(estado),
     estrellasMaximas: ESTRELLAS_MAXIMAS,
     reputacion: estado.reputacion,
     fondoFinal: estado.fondo,

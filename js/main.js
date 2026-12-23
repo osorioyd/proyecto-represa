@@ -1,6 +1,8 @@
 // Punto de entrada: portada, mapa de la obra, carga de capítulos y fin de partida.
 
 import { crearEstado, FONDO_INICIAL } from './core/estado.js';
+import { crearJugadores } from './core/jugadores.js';
+import { crearRanking } from './core/ranking.js';
 import { crearCompilador } from './core/respuestas.js';
 import { CAPITULOS } from './capitulos/index.js';
 import { ETAPAS, ETAPA_FINAL, etapaDeAvance, porcentajeObra } from './core/obra.js';
@@ -8,16 +10,26 @@ import { ESTADO_CAPITULO, estadoCapitulo, leerDesbloqueoDev, sePuedeJugar, esPra
 import { el, millones } from './ui/dom.js';
 import { iniciarTema } from './ui/tema.js';
 import { iniciarHud } from './ui/hud.js';
+import { iniciarNavegacion, LUGAR } from './ui/navegacion.js';
 import { icono } from './ui/iconos.js';
 import { estrellasNodo } from './ui/mision.js';
 import { crearPanelObra } from './ui/panelObra.js';
 import { iniciarCarrera, seccionCarrera, bloqueCertificado } from './ui/carrera.js';
 import { anunciarRacha, leerRacha } from './ui/racha.js';
+import { crearTablero } from './ui/extras.js';
+import { crearSeccionRanking } from './ui/ranking.js';
+import { crearSelectorJugador, SIN_NOMBRE } from './ui/jugadores.js';
+import { estrellasTotales } from './core/recompensas.js';
 
 // ---------- Escenas 3D (se cargan aparte: si Three.js falla, el juego sigue sin 3D) ----------
 let escenas = [];
+let alDejarLaPantalla = []; // relojes y suscripciones de la pantalla actual
+let pantallaActual = 0; // cambia con cada pantalla: así una carga lenta sabe si el jugador ya se fue
 
-function limpiarEscenas() {
+function limpiarPantalla() {
+  pantallaActual += 1;
+  alDejarLaPantalla.forEach((tarea) => tarea());
+  alDejarLaPantalla = [];
   escenas.forEach(({ obra }) => obra?.destruir());
   escenas = [];
   document.querySelectorAll('.fondo-3d').forEach((n) => n.remove());
@@ -53,7 +65,11 @@ function almacenSeguro() {
 }
 
 const almacen = almacenSeguro();
-const estado = crearEstado(almacen);
+const ranking = crearRanking(almacen); // común a todos los jugadores del navegador
+const jugadores = crearJugadores(almacen);
+// Un solo estado para toda la página: al cambiar de jugador carga la partida de ese jugador (sin recargar).
+// Sin jugador elegido, la partida vive en memoria y la portada pide elegir o crear uno antes de jugar.
+const estado = crearEstado(almacen, { clave: jugadores.activo?.clave ?? null, ranking });
 const app = document.getElementById('app');
 
 const ctxBase = {
@@ -63,14 +79,56 @@ const ctxBase = {
   montarObra,
 };
 
+const navegacion = iniciarNavegacion({ alInicio: () => portada(), alMapa: () => mapa() });
+
 const estadoDeCapitulo = (indice) => estadoCapitulo(CAPITULOS, indice, estado.capitulos, { desbloqueoTotal: leerDesbloqueoDev(almacen) });
 
+// ---------- Jugadores ----------
+const nombreDelJugador = () => estado.perfil.nombre || SIN_NOMBRE;
+
+/** Nombre y avance de cada jugador (el estado los conoce aunque el almacenamiento esté bloqueado). */
+const resumenDeJugadores = () => jugadores.lista.map((jugador) => ({
+  id: jugador.id,
+  activo: jugador.id === jugadores.activo?.id,
+  ...estado.resumenDePartida(jugador.clave),
+}));
+
+function jugarComo(jugador, nombreNuevo = null) {
+  estado.cambiarPartida(jugador.clave);
+  if (nombreNuevo) estado.ponerNombre(nombreNuevo);
+  mapa();
+}
+
+function borrarJugador(id) {
+  const eraElQueJugaba = jugadores.activo?.id === id;
+  jugadores.borrar(id);
+  if (eraElQueJugaba) estado.cambiarPartida(null);
+  portada({ elegirJugador: true });
+}
+
+function mostrarSelectorJugador(zona) {
+  const selector = crearSelectorJugador(resumenDeJugadores(), {
+    totalFases: CAPITULOS.length,
+    elegir: (id) => jugarComo(jugadores.elegir(id)),
+    crear: (nombre) => jugarComo(jugadores.nuevo(), nombre),
+    borrar: borrarJugador,
+    cancelar: jugadores.activo ? () => { zona.hidden = true; } : null,
+  });
+  zona.hidden = false;
+  zona.replaceChildren(selector.nodo);
+  selector.enfocar();
+}
+
 // ---------- Portada ----------
-function portada() {
+function portada({ elegirJugador = false } = {}) {
   anunciarRacha(null);
-  limpiarEscenas();
-  const enCurso = estado.reputacion > 0 || Object.keys(estado.capitulos).length > 0;
+  limpiarPantalla();
+  navegacion.marcar(LUGAR.INICIO);
+  const hayJugador = Boolean(jugadores.activo);
+  const enCurso = hayJugador && (estado.reputacion > 0 || Object.keys(estado.capitulos).length > 0);
   const zonaReinicio = el('div', { class: 'confirmacion', hidden: true });
+  const zonaJugadores = el('div', { class: 'zona-jugadores', hidden: true });
+  const elegir = () => mostrarSelectorJugador(zonaJugadores);
   // Fondo: la represa terminada, con la cámara girando despacio alrededor del valle.
   const fondo = el('div', { class: 'fondo-3d', 'aria-hidden': 'true' });
   document.body.prepend(fondo);
@@ -87,19 +145,24 @@ function portada() {
         el('div', {}, el('dt', {}, 'Reputación'), el('dd', {}, 'Es tu puntaje: +100 por acertar al primer intento, +50 con reintentos y bonos por decisiones eficientes.')),
         el('div', {}, el('dt', {}, 'Victoria'), el('dd', {}, 'Completa las 6 fases de la obra con fondo mayor que cero e inaugura la represa. Cada misión resuelta levanta una parte de la obra.')),
       ),
+      hayJugador ? el('p', { class: 'jugador-actual' }, 'Jugando como ', el('strong', {}, nombreDelJugador())) : null,
       el('div', { class: 'acciones' },
-        el('button', { type: 'button', class: 'btn btn-pri btn-grande', onclick: mapa }, enCurso ? 'Continuar la obra' : 'Empezar la obra'),
+        el('button', { type: 'button', class: 'btn btn-pri btn-grande', onclick: hayJugador ? mapa : elegir }, enCurso ? 'Continuar la obra' : 'Empezar la obra'),
+        hayJugador ? el('button', { type: 'button', class: 'btn btn-sec', onclick: elegir }, 'Cambiar de jugador') : null,
         enCurso ? el('button', { type: 'button', class: 'btn btn-sec', onclick: () => pedirReinicio(zonaReinicio) }, 'Reiniciar partida') : null,
       ),
       zonaReinicio,
+      zonaJugadores,
     ),
   );
+  window.scrollTo({ top: 0 });
+  if (elegirJugador) elegir();
 }
 
 function pedirReinicio(zona) {
   zona.hidden = false;
   zona.replaceChildren(
-    el('p', {}, 'Se borrarán el fondo, la reputación y las estrellas de esta partida.'),
+    el('p', {}, `Se borrarán el fondo, la reputación, las estrellas y el tablero del pueblo de la partida de ${nombreDelJugador()}. Sus insignias y las mejores obras se conservan.`),
     el('div', { class: 'acciones' },
       el('button', { type: 'button', class: 'btn btn-peligro', onclick: () => { estado.reiniciar(); portada(); } }, 'Sí, reiniciar'),
       el('button', { type: 'button', class: 'btn btn-sec', onclick: () => { zona.hidden = true; } }, 'Cancelar'),
@@ -228,30 +291,70 @@ function tarjetaFase(capitulo, estadoFase, visorAvance) {
   );
 }
 
-function tarjetaVictoria() {
-  return el('div', { class: 'victoria' },
-    el('h2', {}, '¡Represa inaugurada!'),
-    el('p', {}, `San Rafael del Río tiene energía. Reputación final: ${estado.reputacion.toLocaleString('es-CO')}. Fondo restante: ${millones(estado.fondo)}.`),
-    bloqueCertificado(estado));
+/** Tarjeta de la represa inaugurada; `actualizar` refresca las cifras si llegan bonos con el mapa abierto. */
+function crearTarjetaVictoria() {
+  const resumen = el('p', {});
+  const actualizar = () => {
+    resumen.textContent = `San Rafael del Río tiene energía. Reputación final: ${estado.reputacion.toLocaleString('es-CO')}. Fondo restante: ${millones(estado.fondo)}.`;
+  };
+  actualizar();
+  return { nodo: el('div', { class: 'victoria' }, el('h2', {}, '¡Represa inaugurada!'), resumen, bloqueCertificado(estado)), actualizar };
+}
+
+/** Vitrina «Tu carrera»; `actualizar` la rehace para que el rango y su barra sigan a los bonos del tablero. */
+function crearVitrinaCarrera() {
+  let nodo = seccionCarrera(estado);
+  return {
+    get nodo() { return nodo; },
+    actualizar() {
+      const nueva = seccionCarrera(estado);
+      nodo.replaceWith(nueva);
+      nodo = nueva;
+    },
+  };
+}
+
+const obraInaugurada = () => CAPITULOS.every((c) => estado.capitulos[c.id]) && !estado.enQuiebra;
+
+/** Una obra inaugurada entra al ranking local; si ya estaba, su fila se actualiza (bonos, nombre). */
+function registrarEnRanking() {
+  if (obraInaugurada()) estado.actualizarRanking(estrellasTotales(estado));
 }
 
 function mapa() {
-  limpiarEscenas();
+  if (!jugadores.activo) {
+    portada({ elegirJugador: true }); // se juega siempre como alguien: así la partida queda guardada con su nombre
+    return;
+  }
+  limpiarPantalla();
+  navegacion.marcar(LUGAR.MAPA);
   anunciarRacha(null); // la racha es de cada capítulo: en el mapa no se muestra
+  registrarEnRanking();
   const completados = CAPITULOS.filter((c) => estado.capitulos[c.id]).length;
-  const victoria = completados === CAPITULOS.length && !estado.enQuiebra;
   const avance = etapaDeAvance(estado.capitulos);
   const visorAvance = crearVisorAvance(avance);
+  const victoria = obraInaugurada() ? crearTarjetaVictoria() : null;
+  const seccionRanking = crearSeccionRanking();
+  const carrera = crearVitrinaCarrera();
+  const tablero = crearTablero(estado, ctxBase, { alTerminar: registrarEnRanking });
+  const repintar = () => {
+    seccionRanking.pintar(estado.ranking, estado.partida);
+    victoria?.actualizar();
+    carrera.actualizar();
+  };
+  seccionRanking.pintar(estado.ranking, estado.partida);
+  alDejarLaPantalla.push(estado.suscribir(repintar), () => tablero?.detener());
 
   app.replaceChildren(
     el('section', { class: 'mapa' },
       cabeceraMapa(completados, avance),
       leerDesbloqueoDev(almacen) ? avisoModoDesarrollo() : null,
       visorAvance.nodo,
-      victoria ? tarjetaVictoria() : null,
-      seccionCarrera(estado),
+      victoria?.nodo,
+      seccionRanking.nodo,
+      carrera.nodo,
+      tablero?.nodo,
       el('ol', { class: 'fases' }, CAPITULOS.map((c, i) => tarjetaFase(c, estadoDeCapitulo(i), visorAvance))),
-      el('div', { class: 'acciones' }, el('button', { type: 'button', class: 'btn btn-sec', onclick: portada }, 'Volver a la portada')),
     ),
   );
   visorAvance.iniciar();
@@ -274,14 +377,17 @@ async function abrirCapitulo(capitulo) {
   const practica = esPractica(estadoFase);
   // En práctica el capítulo juega con un estado aparte, en memoria: la partida real no cambia.
   const estadoDelCapitulo = practica ? crearEstado(null) : estado;
-  limpiarEscenas();
+  limpiarPantalla();
+  navegacion.marcar(LUGAR.FASE, capitulo);
+  const estaPantalla = pantallaActual;
+  const yaSeFue = () => estaPantalla !== pantallaActual; // usó la barra mientras el capítulo cargaba
   app.replaceChildren(el('p', { class: 'cargando' }, 'Cargando capítulo…'));
   try {
     const { default: modulo } = await capitulo.cargar();
+    if (yaSeFue()) return;
     const panel = crearPanelObra(ctxBase, { etapa: capitulo.numero, misiones: modulo.misiones });
     const columna = el('div', { class: 'columna-capitulo' });
     app.replaceChildren(
-      el('nav', { class: 'migas' }, el('button', { type: 'button', class: 'btn btn-texto', onclick: mapa }, '← Mapa de la obra')),
       ...(practica ? [avisoPractica()] : []), // replaceChildren, a diferencia de el(), escribiría «null»
       el('div', { class: 'vista-capitulo' }, columna, panel.nodo),
     );
@@ -291,6 +397,7 @@ async function abrirCapitulo(capitulo) {
     window.scrollTo({ top: 0 });
   } catch (error) {
     console.error(error);
+    if (yaSeFue()) return;
     app.replaceChildren(
       el('div', { class: 'aviso-error' },
         el('h2', {}, 'No se pudo cargar el capítulo'),

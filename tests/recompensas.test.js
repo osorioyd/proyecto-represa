@@ -13,6 +13,7 @@ import {
   objetivosCumplidos,
   estrellasPorObjetivos,
   logrosNuevos,
+  estrellasTotales,
 } from '../js/core/recompensas.js';
 
 test('la racha sube solo con aciertos al primer intento y sin pista; cualquier fallo o pista la reinicia', () => {
@@ -99,4 +100,9 @@ test('un logro ya desbloqueado no se vuelve a anunciar', () => {
   const contexto = { ...sinNada, capitulos: { cap1: fase(1, 30, false) } };
   assert.ok(logrosNuevos(contexto, {}).includes('primera-fase'));
   assert.ok(!logrosNuevos(contexto, { 'primera-fase': '2026-12-19' }).includes('primera-fase'));
+});
+
+test('las estrellas de la obra suman las de cada fase terminada (el ranking guarda este total)', () => {
+  assert.equal(estrellasTotales({ capitulos: { cap1: { estrellas: 3 }, cap2: { estrellas: 1 }, cap3: {} } }), 4);
+  assert.equal(estrellasTotales({}), 0);
 });
