@@ -1,23 +1,28 @@
 // Capítulo 6 · Muro, compuertas y negocio: las integrales en la física y en la economía de la represa.
-// Misión 1: las compuertas (fuerza hidrostática).
-// Misión 2: la compuerta del vertedero (trabajo, ley de Hooke).
-// Misión 3: la tarifa del pueblo (excedentes del consumidor y del productor).
-// Misión 4: el valor presente de la energía y la decisión: a quién se le vende.
+// Misión 1: las compuertas: subir el agua, reforzar con la viga y firmar la fuerza hidrostática.
+// Misión 2: la compuerta del vertedero: comprimir el resorte arrastrando y firmar el trabajo.
+// Misión 3: la tarifa del pueblo: el deslizador del precio y la firma del excedente del consumidor.
+// Misión 4: el valor de la energía: la firma del valor presente y la decisión, con la máquina del tiempo.
+// Cada misión cierra con una respuesta escrita ("firma del ingeniero").
 // Cierre: se liquida la venta, se inaugura la represa y se hace el balance de toda la obra.
 
 import { el, tex, parrafo, millones, numero } from '../../ui/dom.js';
-import { crearGrafica } from '../../ui/grafica.js';
 import { verificarValor } from '../../core/respuestas.js';
 import { FONDO_INICIAL } from '../../core/estado.js';
 import { encabezadoMision, reglasGenerales, estrellasNodo, faseCompletada, encadenarPreguntas, cerrarFase, objetivosNodo } from '../../ui/mision.js';
 import { ETAPA_FINAL } from '../../core/obra.js';
 import { bloqueCertificado } from '../../ui/carrera.js';
+import { retoCompuerta } from './compuerta.js';
+import { retoResorte } from './resorte.js';
+import { retoTarifa } from './tarifa.js';
+import { crearMaquinaTiempo } from './tiempo.js';
 import {
   COMPUERTA,
   RESORTE,
   MERCADO,
   CONTRATOS,
   OFERTAS,
+  TOLERANCIA_VP,
   valorPresente,
   valorNominal,
   buscarOferta,
@@ -31,7 +36,6 @@ const MISIONES = ['Las compuertas', 'La compuerta del vertedero', 'La tarifa del
 const MISION = Object.freeze({ COMPUERTAS: 0, VERTEDERO: 1, TARIFA: 2, VALOR: 3 });
 const CLAVE_OFERTA = 'oferta';
 const ESTRELLAS_POR_CAPITULO = 3;
-const newtons = (v) => `${numero(v, 0)} N`;
 
 function describirOferta(o) {
   if (o.tipo === 'unico') return `${millones(o.monto)} hoy, de una sola vez.`;
@@ -57,7 +61,7 @@ export default {
       preguntas += 1;
       if (acierto) aciertos += 1;
     };
-    const valor = (esperado) => (v) => verificarValor(ctx.compilar, v, esperado);
+    const valor = (esperado, opciones) => (v) => verificarValor(ctx.compilar, v, esperado, opciones);
 
     const pagina = el('div', { class: 'capitulo' });
     contenedor.replaceChildren(pagina);
@@ -85,104 +89,70 @@ export default {
           el('strong', {}, 'presión'), ' por franjas, ', el('strong', {}, 'fuerza'), ' por desplazamiento, ',
           el('strong', {}, 'ahorro'), ' por unidad vendida y ', el('strong', {}, 'dinero'), ' por instante de tiempo.',
         ),
+        parrafo(
+          'En la obra vas a subir el agua contra la compuerta, comprimir el resorte del vertedero, mover la tarifa del pueblo ',
+          'y usar una máquina del tiempo con los pagos. Cada misión cierra con una respuesta escrita, la firma del ingeniero.',
+        ),
         reglasGenerales(),
       ),
     );
 
     // ---------- Misión 1: las compuertas (fuerza hidrostática) ----------
-    const graficaPresion = crearGrafica({ dominio: [0, 3.3], rango: [0, 32], etiquetaX: 'profundidad y (m)', etiquetaY: 'kPa', descripcion: 'Presión del agua según la profundidad', pasoX: 0.5, pasoY: 5 });
-    const presionKPa = (y) => 9.8 * y;
-    graficaPresion.region(presionKPa, { desde: 0, hasta: COMPUERTA.alto });
-    graficaPresion.curva(presionKPa, { desde: 0, hasta: COMPUERTA.alto });
     const m1 = nuevaMision(1,
-      'Cada compuerta del muro mide 5 m de ancho y 3 m de alto, con el borde superior justo al nivel del agua. Hay que saber qué fuerza aguanta.',
+      'Cada compuerta del muro mide 5 m de ancho y 3 m de alto, con el borde superior justo al nivel del agua. Hay que saber qué fuerza aguanta y dónde reforzarla.',
       parrafo(
         'La presión crece con la profundidad: ', tex('P = \\rho g y'), ', con ', tex('\\rho = 1000\\ \\text{kg/m}^3'), ' y ',
         tex('g = 9.8\\ \\text{m/s}^2'), '. Por eso se corta la compuerta en franjas horizontales: en cada franja la presión es la misma.',
       ),
-      el('div', { class: 'lienzo lienzo-chico' }, graficaPresion.nodo),
     );
 
     encadenarPreguntas(m1.cola, [
-      {
-        id: 'cap6-compuerta-integral',
-        tipo: 'opcion',
-        enunciado: parrafo('¿Qué integral da la fuerza total sobre la compuerta? (', tex('y'), ' es la profundidad, hacia abajo)'),
-        opciones: [
-          { texto: 'F = \\int_0^3 (1000)(9.8)(3)(5)\\,dy' },
-          { texto: 'F = \\int_0^5 (1000)(9.8)\\,y\\,(3)\\,dy' },
-          { texto: 'F = \\int_0^3 (1000)(9.8)\\,y\\,(5)\\,dy', correcta: true },
-          { texto: 'F = \\int_0^3 (1000)(9.8)\\,y\\,dy' },
-        ],
-        pista: parrafo(tex('F = \\int \\rho g\\, h(y)\\, L(y)\\,dy'), ': la profundidad es ', tex('h(y) = y'), ', el ancho de cada franja es ', tex('L = 5'), ' y la compuerta va de 0 a 3 m.'),
-        solucion: parrafo(tex('F = \\int_0^3 (1000)(9.8)\\,y\\,(5)\\,dy = 49000\\int_0^3 y\\,dy')),
-      },
+      retoCompuerta({
+        id: 'cap6-viga',
+        enunciado: parrafo(
+          'Sube el agua hasta el borde de la compuerta y mira cómo crecen las flechas de presión. Luego pon la viga de refuerzo ',
+          'de modo que las dos partes de la compuerta, la de arriba y la de abajo, reciban la misma fuerza.',
+        ),
+        pista: parrafo('La fuerza hasta la profundidad ', tex('d'), ' es ', tex('49000\\int_0^{d} y\\,dy = 24500\\,d^2'), '. Iguálala con la mitad del total.'),
+        solucion: parrafo(tex('24500\\,d^2 = \\tfrac{220500}{2} \\Rightarrow d^2 = 4.5 \\Rightarrow d = \\tfrac{3}{\\sqrt{2}} \\approx 2{,}12\\ \\text{m}'), ' (sirven 2,10 y 2,15).'),
+      }),
       {
         id: 'cap6-compuerta-fuerza',
         tipo: 'numero',
-        enunciado: parrafo('¿Cuántos newtons empuja el agua sobre la compuerta?'),
+        enunciado: parrafo('Firma de la compuerta: ¿cuántos newtons empuja el agua sobre ella, ', tex('F = \\int_0^3 (1000)(9.8)\\,y\\,(5)\\,dy'), '?'),
         prefijo: 'F =',
         marcador: 'Sin puntos de miles, p. ej. 98000',
         verificar: valor(COMPUERTA.fuerza),
-        pista: parrafo(tex('49000\\left[\\tfrac{y^2}{2}\\right]_0^3'), '.'),
-        solucion: parrafo(tex('F = 49000\\cdot\\tfrac{9}{2} = 220\\,500\\ \\text{N}'), ' (unas 22 toneladas).'),
-      },
-      {
-        id: 'cap6-compuerta-mitad',
-        tipo: 'numero',
-        enunciado: parrafo('El refuerzo va en la mitad de abajo. ¿Cuánta fuerza recibe la franja de ', tex('y = 1.5'), ' a ', tex('y = 3'), '?'),
-        prefijo: 'F =',
-        marcador: 'Sin puntos de miles',
-        verificar: valor(COMPUERTA.fuerzaMitadInferior),
-        pista: parrafo('Es la misma integral con otros límites: ', tex('49000\\left[\\tfrac{y^2}{2}\\right]_{1.5}^{3}'), '.'),
-        solucion: parrafo(tex('24500\\,(9 - 2.25) = 165\\,375\\ \\text{N}'), ': la mitad de abajo soporta tres cuartos de toda la fuerza.'),
+        pista: parrafo(tex('F = 49000\\int_0^3 y\\,dy = 49000\\left[\\tfrac{y^2}{2}\\right]_0^3'), '.'),
+        solucion: parrafo(tex('F = 49000\\cdot\\tfrac{9}{2} = 220\\,500\\ \\text{N}'), ' (unas 22 toneladas); la mitad de abajo soporta tres cuartos.'),
       },
     ], ctxCap, anotar, (r) => { completarMision(MISION.COMPUERTAS, r); mision2(); });
 
     // ---------- Misión 2: el resorte del vertedero (trabajo) ----------
     function mision2() {
-      const fuerzaKN = (x) => (RESORTE.k * x) / 1000;
-      const grafica = crearGrafica({ dominio: [0, 0.45], rango: [0, 9], etiquetaX: 'x (m)', etiquetaY: 'kN', descripcion: 'Fuerza del resorte según la compresión', pasoX: 0.1, pasoY: 1 });
-      grafica.region(fuerzaKN, { desde: RESORTE.desde, hasta: RESORTE.hasta, clase: 'g-corte' });
-      grafica.curva(fuerzaKN, { desde: 0, hasta: 0.45 });
       const { cola } = nuevaMision(2,
         'El vertedero tiene una compuerta basculante que se abre sola en una creciente. Un resorte la mantiene cerrada; el agua tiene que vencerlo.',
-        parrafo('Se necesitan ', tex('4000\\ \\text{N}'), ' para mantener el resorte comprimido ', tex('0.2\\ \\text{m}'), '. Ley de Hooke: ', tex('F(x) = kx'), '.'),
-        el('div', { class: 'lienzo lienzo-chico' }, grafica.nodo),
+        parrafo('Se necesitan ', tex('4000\\ \\text{N}'), ' para mantener el resorte comprimido ', tex('0.2\\ \\text{m}'), '. Ley de Hooke: ', tex('F(x) = kx'), ', así que ', tex('k = 20\\,000\\ \\text{N/m}'), '.'),
       );
 
       encadenarPreguntas(cola, [
-        {
-          id: 'cap6-resorte-k',
-          tipo: 'numero',
-          enunciado: parrafo('¿Cuánto vale la constante del resorte ', tex('k'), ', en N/m?'),
-          prefijo: 'k =',
-          marcador: 'Sin puntos de miles',
-          verificar: valor(RESORTE.k),
-          pista: parrafo(tex('4000 = k\\,(0.2)'), '.'),
-          solucion: parrafo(tex('k = \\tfrac{4000}{0.2} = 20\\,000\\ \\text{N/m}'), ', así que ', tex('F(x) = 20000x'), '.'),
-        },
-        {
-          id: 'cap6-resorte-integral',
-          tipo: 'opcion',
-          enunciado: parrafo('Para abrir, el agua debe comprimir el resorte de 0,2 m a 0,4 m. ¿Qué integral da ese trabajo?'),
-          opciones: [
-            { texto: 'W = 20000\\,(0.4 - 0.2)' },
-            { texto: 'W = \\int_{0.2}^{0.4} 20000x\\,dx', correcta: true },
-            { texto: 'W = \\int_{0}^{0.4} 20000x\\,dx' },
-            { texto: 'W = \\int_{0.2}^{0.4} 20000\\,dx' },
-          ],
-          pista: parrafo('La fuerza cambia en cada milímetro: no es fuerza por distancia. Se acumula desde donde empieza hasta donde termina.'),
-          solucion: parrafo(tex('W = \\int_{0.2}^{0.4} F(x)\\,dx = \\int_{0.2}^{0.4} 20000x\\,dx')),
-        },
+        retoResorte({
+          id: 'cap6-resorte',
+          enunciado: parrafo(
+            'Una creciente pequeña trae ', tex('500\\ \\text{J}'), ' de trabajo. Arrastra para comprimir el resorte desde 0,2 m: la barra acumula el trabajo ',
+            'como el área bajo ', tex('F(x)'), '. ¿Hasta dónde llega el resorte?',
+          ),
+          pista: parrafo(tex('W = \\int_{0.2}^{x} 20000\\,t\\,dt = 10000\\left(x^2 - 0.04\\right)'), '. En la gráfica, cada cuadro vale ', tex('0.1\\ \\text{m} \\times 1\\ \\text{kN} = 100\\ \\text{J}'), '.'),
+          solucion: parrafo(tex('10000\\left(x^2 - 0.04\\right) = 500 \\Rightarrow x^2 = 0.09 \\Rightarrow x = 0.3\\ \\text{m}'), '.'),
+        }),
         {
           id: 'cap6-resorte-trabajo',
           tipo: 'numero',
-          enunciado: parrafo('¿Cuántos julios de trabajo hace el agua?'),
+          enunciado: parrafo('Firma del vertedero: la compuerta abre cuando el resorte llega a 0,4 m. ¿Cuántos julios hace el agua, ', tex('W = \\int_{0.2}^{0.4} 20000x\\,dx'), '?'),
           prefijo: 'W =',
           marcador: 'Sin puntos de miles',
           verificar: valor(RESORTE.trabajo),
-          pista: parrafo(tex('\\left[10000x^2\\right]_{0.2}^{0.4}'), '.'),
+          pista: parrafo('La fuerza cambia en cada milímetro: no es fuerza por distancia. ', tex('\\left[10000x^2\\right]_{0.2}^{0.4}'), '.'),
           solucion: parrafo(tex('W = 10000(0.16) - 10000(0.04) = 1600 - 400 = 1200\\ \\text{J}')),
         },
       ], ctxCap, anotar, (r) => { completarMision(MISION.VERTEDERO, r); mision3(); });
@@ -190,52 +160,30 @@ export default {
 
     // ---------- Misión 3: la tarifa del pueblo (excedentes) ----------
     function mision3() {
-      const { demanda, oferta, cantidad, precio } = MERCADO;
-      const grafica = crearGrafica({ dominio: [0, 30], rango: [0, 55], etiquetaX: 'q (MWh/mes)', etiquetaY: 'P', descripcion: 'Oferta y demanda de energía en el pueblo', pasoX: 5, pasoY: 5 });
-      grafica.region(demanda, { g: () => precio, desde: 0, hasta: cantidad, clase: 'g-relleno' });
-      grafica.region(() => precio, { g: oferta, desde: 0, hasta: cantidad, clase: 'g-corte' });
-      grafica.curva(demanda, { desde: 0, hasta: 30, clase: 'g-curva g-curva-a' });
-      grafica.curva(oferta, { desde: 0, hasta: 30, clase: 'g-curva g-curva-b' });
       const { cola } = nuevaMision(3,
         'La energía se le vende al pueblo. Una tarifa de mercado deja ganancias a los dos lados: a quien compra y a quien vende.',
         parrafo('Demanda: ', tex('D(q) = 50 - 0.05q^2'), '. Oferta: ', tex('S(q) = 14 + 0.04q^2'), ' (', tex('q'), ' en MWh al mes; precios en miles de pesos por MWh).'),
-        el('div', { class: 'lienzo lienzo-chico' }, grafica.nodo),
-        el('ul', { class: 'leyenda-nivel' },
-          el('li', {}, el('span', { class: 'muestra-area muestra-relleno', 'aria-hidden': 'true' }), 'Excedente del consumidor'),
-          el('li', {}, el('span', { class: 'muestra-area muestra-corte', 'aria-hidden': 'true' }), 'Excedente del productor'),
-        ),
       );
 
       encadenarPreguntas(cola, [
-        {
-          id: 'cap6-mercado-equilibrio',
-          tipo: 'numero',
-          enunciado: parrafo('¿Cuál es la cantidad de equilibrio ', tex('Q_0'), ', donde ', tex('D(q) = S(q)'), '?'),
-          prefijo: 'Q_0 =',
-          marcador: 'Un número',
-          verificar: valor(cantidad),
-          pista: parrafo(tex('50 - 0.05q^2 = 14 + 0.04q^2 \\Rightarrow 36 = 0.09q^2'), '.'),
-          solucion: parrafo(tex('q^2 = 400 \\Rightarrow Q_0 = 20'), ' y el precio de equilibrio es ', tex('P_0 = D(20) = 30'), '.'),
-        },
+        retoTarifa({
+          id: 'cap6-tarifa',
+          enunciado: parrafo(
+            'Mueve la tarifa: el alcalde quiere que baje y la empresa, que suba. Fija la tarifa justa, la que deja la mayor ganancia ',
+            'entre los dos sin que nada se pierda.',
+          ),
+          pista: parrafo('En la tarifa justa lo que pide el pueblo es lo que ofrece la central: ', tex('D(q) = S(q)'), '.'),
+          solucion: parrafo(tex('50 - 0.05q^2 = 14 + 0.04q^2 \\Rightarrow q^2 = 400 \\Rightarrow q = 20'), ' y ', tex('P = D(20) = 30'), '.'),
+        }),
         {
           id: 'cap6-mercado-consumidor',
           tipo: 'numero',
-          enunciado: parrafo('Con ', tex('P_0 = 30'), ', ¿cuánto ahorra el pueblo? ', tex('EC = \\int_0^{20} \\left[D(q) - 30\\right]dq'), '.'),
+          enunciado: parrafo('Firma de la tarifa: con ', tex('P_0 = 30'), ', ¿cuánto ahorra el pueblo, ', tex('EC = \\int_0^{20} \\left[D(q) - 30\\right]dq'), '?'),
           prefijo: 'EC =',
           marcador: 'Fracción, decimal o expresión',
           verificar: valor(MERCADO.excedenteConsumidor),
           pista: parrafo(tex('\\int_0^{20} \\left(20 - 0.05q^2\\right)dq = \\left[20q - \\tfrac{0.05q^3}{3}\\right]_0^{20}'), '.'),
-          solucion: parrafo(tex('EC = 400 - \\tfrac{400}{3} = \\tfrac{800}{3} \\approx 266.67'), ' miles de pesos al mes.'),
-        },
-        {
-          id: 'cap6-mercado-productor',
-          tipo: 'numero',
-          enunciado: parrafo('¿Y cuánto gana de más la central? ', tex('EP = \\int_0^{20} \\left[30 - S(q)\\right]dq'), '.'),
-          prefijo: 'EP =',
-          marcador: 'Fracción, decimal o expresión',
-          verificar: valor(MERCADO.excedenteProductor),
-          pista: parrafo(tex('\\int_0^{20} \\left(16 - 0.04q^2\\right)dq = \\left[16q - \\tfrac{0.04q^3}{3}\\right]_0^{20}'), '.'),
-          solucion: parrafo(tex('EP = 320 - \\tfrac{320}{3} = \\tfrac{640}{3} \\approx 213.33'), ' miles de pesos al mes.'),
+          solucion: parrafo(tex('EC = 400 - \\tfrac{400}{3} = \\tfrac{800}{3} \\approx 266.67'), ' miles de pesos al mes (la central gana ', tex('EP = \\tfrac{640}{3}'), ').'),
         },
       ], ctxCap, anotar, (r) => { completarMision(MISION.TARIFA, r); mision4(); });
     }
@@ -252,40 +200,20 @@ export default {
 
       encadenarPreguntas(cola, [
         {
-          id: 'cap6-vp-fijo',
-          tipo: 'numero',
-          enunciado: parrafo('Un contrato paga ', tex('f(t) = 10'), ' millones al año. ¿Cuánto vale hoy, ', tex('\\int_0^{10} 10\\,e^{-0.1t}\\,dt'), '?'),
-          prefijo: 'VP =',
-          marcador: 'Valor exacto con e o decimal',
-          verificar: valor(valorPresente(buscarOferta('contrato-fijo'))),
-          pista: parrafo('Una antiderivada de ', tex('e^{-0.1t}'), ' es ', tex('\\tfrac{e^{-0.1t}}{-0.1} = -10e^{-0.1t}'), '.'),
-          solucion: parrafo(tex('VP = 10\\left[-10e^{-0.1t}\\right]_0^{10} = 100\\left(1 - e^{-1}\\right) \\approx 63.21'), ' millones (aunque paga 100 en total).'),
-        },
-        {
-          id: 'cap6-vp-tecnica',
-          tipo: 'opcion',
-          enunciado: parrafo('Otro contrato crece: ', tex('f(t) = 4 + 1.2t'), '. Para la parte ', tex('\\int_0^{10} t\\,e^{-0.1t}\\,dt'), ', ¿qué técnica sirve?'),
-          opciones: [
-            { texto: '\\text{Sustitución } u = -0.1t' },
-            { texto: '\\text{Fracciones parciales}' },
-            { texto: '\\text{Por partes: } u = e^{-0.1t},\\ dv = t\\,dt' },
-            { texto: '\\text{Por partes: } u = t,\\ dv = e^{-0.1t}\\,dt', correcta: true },
-          ],
-          pista: parrafo('Es un producto de un polinomio por una exponencial: el polinomio se deriva hasta desaparecer.'),
-          solucion: parrafo(tex('\\int t\\,e^{-0.1t}dt = -10t\\,e^{-0.1t} - 100e^{-0.1t} + C')),
-        },
-        {
           id: 'cap6-vp-creciente',
           tipo: 'numero',
-          enunciado: parrafo('¿Cuánto vale hoy el contrato creciente, ', tex('\\int_0^{10} (4 + 1.2t)\\,e^{-0.1t}\\,dt'), '?'),
-          prefijo: 'VP =',
-          marcador: 'Valor exacto con e o decimal',
-          verificar: valor(valorPresente(buscarOferta('contrato-creciente'))),
-          pista: parrafo(
-            tex('\\int_0^{10} e^{-0.1t}dt = 10\\left(1 - e^{-1}\\right)'), ' y ',
-            tex('\\int_0^{10} t\\,e^{-0.1t}dt = 100 - 200e^{-1}'), '. Combínalas: ', tex('4(\\ldots) + 1.2(\\ldots)'), '.',
+          enunciado: parrafo(
+            'Firma del contrato creciente: paga ', tex('f(t) = 4 + 1.2t'), ' millones al año. ¿Cuánto vale hoy, ',
+            tex('VP = \\int_0^{10} (4 + 1.2t)\\,e^{-0.1t}\\,dt'), '? Se pide el valor exacto.',
           ),
-          solucion: parrafo(tex('40\\left(1 - e^{-1}\\right) + 1.2\\left(100 - 200e^{-1}\\right) = 160 - 280e^{-1} \\approx 56.99'), ' millones (también paga 100 en total).'),
+          prefijo: 'VP =',
+          marcador: 'Valor exacto con e (o con 2 decimales)',
+          verificar: valor(valorPresente(buscarOferta('contrato-creciente')), { tolRel: TOLERANCIA_VP }),
+          pista: parrafo(
+            'Para ', tex('\\int t\\,e^{-0.1t}\\,dt'), ', por partes con ', tex('u = t'), ' y ', tex('dv = e^{-0.1t}dt'), ': ',
+            tex('\\int_0^{10} e^{-0.1t}dt = 10\\left(1 - e^{-1}\\right)'), ' y ', tex('\\int_0^{10} t\\,e^{-0.1t}dt = 100 - 200e^{-1}'), '.',
+          ),
+          solucion: parrafo(tex('40\\left(1 - e^{-1}\\right) + 1.2\\left(100 - 200e^{-1}\\right) = 160 - 280e^{-1} \\approx 56.99'), ' millones (aunque paga 100 en total).'),
         },
       ], ctxCap, anotar, () => decisionOferta(seccion));
     }
@@ -333,6 +261,8 @@ export default {
       const seccion = el('section', { class: 'decision', id: 'cap6-decision' },
         el('h3', {}, 'Decisión: ¿a quién le vendes la energía?'),
         parrafo('Las tres ofertas son serias. Lo que pierdas frente a la mejor, en pesos de hoy, sale del proyecto.'),
+        parrafo('La máquina del tiempo: elige una oferta y arrastra sus pagos hacia «Hoy» para ver cuánto valen en pesos de hoy.'),
+        crearMaquinaTiempo().nodo,
         el('div', { class: 'tarjetas-decision' }, fichas),
         parrafo('Pista financiera: la suma de los pagos engaña. Compara lo que vale cada oferta hoy.'),
         confirmacion,
@@ -394,7 +324,7 @@ export default {
                 el('tr', {}, el('th', { scope: 'row' }, 'Valor perdido'), el('td', {}, `−${millones(liq.perdida)}`)),
                 el('tr', { class: 'fila-total' }, el('th', { scope: 'row' }, 'Pérdidas del capítulo'), el('td', {}, `−${millones(perdidas)}`)),
                 el('tr', {}, el('th', { scope: 'row' }, 'Reputación ganada'), el('td', {}, `+${repGanada}`)),
-                el('tr', {}, el('th', { scope: 'row' }, 'Preguntas acertadas'), el('td', {}, `${aciertos} de ${preguntas}`)),
+                el('tr', {}, el('th', { scope: 'row' }, 'Retos y preguntas acertados'), el('td', {}, `${aciertos} de ${preguntas}`)),
               ),
             ),
             estrellasNodo(estrellas, { animar: true }),
