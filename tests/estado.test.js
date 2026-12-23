@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { crearEstado, FONDO_INICIAL } from '../js/core/estado.js';
 
@@ -190,4 +190,227 @@ test('el nombre recortado a 40 caracteres no termina en espacio', () => {
   const e = crearEstado(almacenFalso());
   e.ponerNombre(`${'a'.repeat(39)} bcd`);
   assert.equal(e.perfil.nombre, 'a'.repeat(39));
+});
+
+// ---------- Fase 4: bonos, extras del mapa y ranking local ----------
+
+test('un bono suma fondo y reputación, queda en la bitácora y no resta con montos negativos', () => {
+  const e = crearEstado(almacenFalso());
+  e.gastar(10, 'prueba', 'cap1');
+  e.recibirBono({ fondo: 2, reputacion: 100 }, 'Imprevisto atendido');
+  assert.equal(e.fondo, FONDO_INICIAL - 8);
+  assert.equal(e.reputacion, 100);
+  assert.deepEqual(e.bitacora.at(-1), { tipo: 'bono', fondo: 2, reputacion: 100, motivo: 'Imprevisto atendido' });
+  e.recibirBono({ fondo: -5, reputacion: -50 }, 'nada');
+  assert.equal(e.fondo, FONDO_INICIAL - 8);
+  assert.equal(e.reputacion, 100);
+});
+
+test('un bono ganado con una fase a medias no cambia el balance de esa fase', () => {
+  const e = crearEstado(almacenFalso());
+  e.gastar(4, 'error', 'cap1');
+  const memoria = e.capituloEnCurso('cap2');
+  e.gastar(3, 'error', 'cap2');
+  e.recibirBono({ fondo: 2, reputacion: 100 }, 'Encargo cumplido');
+  const { fondo, reputacion } = memoria.inicio;
+  assert.equal(fondo - e.fondo, 3, 'las pérdidas de la fase siguen siendo las suyas');
+  assert.equal(e.reputacion - reputacion, 0, 'la reputación del bono no cuenta como ganada en la fase');
+});
+
+test('un extra se empieza una vez, cuenta intentos, se cierra una vez y sobrevive a recargar', () => {
+  const almacen = almacenFalso();
+  const e = crearEstado(almacen);
+  e.empezarExtra('imprevisto-1');
+  const inicio = e.extras['imprevisto-1'].inicio;
+  assert.equal(typeof inicio, 'number');
+  e.empezarExtra('imprevisto-1');
+  assert.equal(e.extras['imprevisto-1'].inicio, inicio, 'empezar otra vez no reinicia el reloj');
+  e.anotarIntentoExtra('imprevisto-1');
+  assert.equal(e.extras['imprevisto-1'].intentos, 1);
+  assert.equal(e.cerrarExtra('imprevisto-1', 'ganado'), true);
+  assert.equal(e.cerrarExtra('imprevisto-1', 'perdido'), false, 'lo cerrado no cambia');
+  e.anotarIntentoExtra('imprevisto-1');
+  const recargado = crearEstado(almacen).extras['imprevisto-1'];
+  assert.equal(recargado.resultado, 'ganado');
+  assert.equal(recargado.intentos, 1);
+  assert.match(recargado.fecha, /^\d{4}-\d{2}-\d{2}$/);
+  e.extras['imprevisto-1'].resultado = 'perdido';
+  assert.equal(e.extras['imprevisto-1'].resultado, 'ganado', 'extras devuelve una copia');
+});
+
+test('cada partida tiene su id: se conserva al recargar y cambia al reiniciar, que también borra los extras', () => {
+  const almacen = almacenFalso();
+  const e = crearEstado(almacen);
+  const id = e.partida;
+  assert.match(id, /\S/);
+  assert.equal(crearEstado(almacen).partida, id);
+  e.empezarExtra('encargo-1');
+  e.reiniciar();
+  assert.notEqual(e.partida, id);
+  assert.deepEqual(e.extras, {});
+});
+
+test('el ranking guarda una fila por partida, se actualiza sin duplicarse y sobrevive a reiniciar', () => {
+  const almacen = almacenFalso();
+  const e = crearEstado(almacen);
+  e.ganarReputacion(1500, 'prueba', 'cap1');
+  e.actualizarRanking(12);
+  e.ganarReputacion(80, 'Encargo', 'extras');
+  e.actualizarRanking(12);
+  assert.equal(e.ranking.length, 1);
+  assert.deepEqual(
+    (({ partida, reputacion, fondo, estrellas }) => ({ partida, reputacion, fondo, estrellas }))(e.ranking[0]),
+    { partida: e.partida, reputacion: 1580, fondo: FONDO_INICIAL, estrellas: 12 },
+  );
+  e.ponerNombre('Ana');
+  assert.equal(e.ranking[0].nombre, 'Ana', 'el nombre del certificado actualiza su fila');
+  e.reiniciar();
+  e.ganarReputacion(900, 'prueba', 'cap1');
+  e.actualizarRanking(6);
+  const ranking = crearEstado(almacen).ranking;
+  assert.deepEqual(ranking.map((r) => r.reputacion), [1580, 900]);
+  assert.equal(ranking[1].nombre, 'Ana', 'el nombre es del perfil y sigue para la partida nueva');
+});
+
+test('una partida guardada sin extras ni id, o con ellos dañados, se carga limpia; un ranking dentro del perfil se ignora', () => {
+  const vieja = almacenFalso();
+  vieja.setItem('represa.v1', JSON.stringify({ fondo: 80, reputacion: 300, capitulos: {}, bitacora: [] }));
+  const e = crearEstado(vieja);
+  assert.deepEqual(e.extras, {});
+  assert.match(e.partida, /\S/);
+  assert.deepEqual(e.ranking, []);
+  const danada = almacenFalso();
+  danada.setItem('represa.v1', JSON.stringify({
+    fondo: 80, reputacion: 0, partida: 7,
+    extras: { bien: { inicio: 5, intentos: 1 }, mal: 'x', raro: { inicio: 'ayer' }, otro: { inicio: 1, intentos: 0, resultado: 'trampa' } },
+    perfil: { ranking: [{ partida: 'a', nombre: 'Luz', reputacion: 10, fondo: 5, estrellas: 2, fecha: '2026-12-01' }, 'x', { partida: 'b' }] },
+  }));
+  const d = crearEstado(danada);
+  assert.deepEqual(Object.keys(d.extras), ['bien']);
+  assert.equal(typeof d.partida, 'string');
+  assert.deepEqual(d.ranking, [], 'el ranking vive aparte (represa.ranking), no en el perfil');
+  assert.deepEqual(d.perfil, { logros: {}, mejorRacha: 0, nombre: '' });
+});
+
+test('las fechas del perfil (insignias y ranking) son las del día del jugador, no las de UTC', () => {
+  const zonaOriginal = process.env.TZ;
+  process.env.TZ = 'America/Bogota';
+  mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 23, 2, 0) }); // 22 de diciembre, 9:00 p. m. en Bogotá
+  try {
+    const e = crearEstado(almacenFalso());
+    e.desbloquearLogros(['primera-piedra']);
+    e.actualizarRanking(3);
+    assert.equal(e.perfil.logros['primera-piedra'], '2026-12-22');
+    assert.equal(e.ranking[0].fecha, '2026-12-22');
+  } finally {
+    mock.timers.reset();
+    if (zonaOriginal === undefined) delete process.env.TZ; else process.env.TZ = zonaOriginal;
+  }
+});
+
+test('volver a abrir el mapa no cambia la fecha ni reescribe la fila del ranking; un bono la actualiza', () => {
+  const almacen = almacenFalso();
+  let escrituras = 0;
+  const contado = { ...almacen, setItem: (k, v) => { escrituras += 1; almacen.setItem(k, v); } };
+  mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 1, 12).getTime() });
+  try {
+    const e = crearEstado(contado);
+    e.ganarReputacion(2000, 'prueba', 'cap1');
+    e.actualizarRanking(12);
+    mock.timers.setTime(new Date(2026, 11, 5, 12).getTime());
+    escrituras = 0;
+    e.actualizarRanking(12);
+    assert.equal(escrituras, 0, 'sin cambios no se guarda nada');
+    e.recibirBono({ fondo: 1, reputacion: 80 }, 'Encargo');
+    e.actualizarRanking(12);
+    assert.deepEqual((({ reputacion, fondo, fecha }) => ({ reputacion, fondo, fecha }))(e.ranking[0]),
+      { reputacion: 2080, fondo: FONDO_INICIAL + 1, fecha: '2026-12-01' });
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('un progreso en curso dañado no impide cobrar un bono', () => {
+  const almacen = almacenFalso();
+  almacen.setItem('represa.v1', JSON.stringify({ fondo: 80, reputacion: 0, enCurso: { cap2: null, cap3: { inicio: null }, cap4: 7 } }));
+  const e = crearEstado(almacen);
+  e.recibirBono({ fondo: 2, reputacion: 100 }, 'Imprevisto');
+  assert.equal(crearEstado(almacen).fondo, 82);
+  assert.equal(crearEstado(almacen).reputacion, 100);
+});
+
+// ---------- Fase 4: jugadores del navegador (una partida por jugador) ----------
+
+test('cambiar de partida carga la de otro jugador, avisa a los suscriptores y guarda cada una por separado', () => {
+  const almacen = almacenFalso();
+  const e = crearEstado(almacen, { clave: 'represa.v1.ana' });
+  e.gastar(10, 'error', 'cap1');
+  let avisos = 0;
+  e.suscribir(() => { avisos += 1; });
+  e.cambiarPartida('represa.v1.leo');
+  assert.ok(avisos >= 1, 'el HUD y el mapa se enteran del cambio');
+  assert.equal(e.fondo, FONDO_INICIAL, 'el otro jugador tiene su propia partida');
+  e.ponerNombre('Leo');
+  e.gastar(3, 'error', 'cap1');
+  e.cambiarPartida('represa.v1.ana');
+  assert.equal(e.fondo, FONDO_INICIAL - 10);
+  assert.equal(e.perfil.nombre, '');
+  assert.equal(crearEstado(almacen, { clave: 'represa.v1.leo' }).fondo, FONDO_INICIAL - 3);
+  assert.equal(almacen.getItem('represa.v1'), null, 'ninguna partida se escribe en la clave de otra');
+});
+
+test('sin clave (nadie jugando) la partida vive solo en memoria y no pasa a ningún jugador', () => {
+  const almacen = almacenFalso();
+  let escrituras = 0;
+  const contado = { ...almacen, setItem: (k, v) => { escrituras += 1; almacen.setItem(k, v); } };
+  const e = crearEstado(contado, { clave: null });
+  e.gastar(10, 'error', 'cap1');
+  assert.equal(e.fondo, FONDO_INICIAL - 10);
+  assert.equal(escrituras, 0);
+  e.cambiarPartida('represa.v1.ana');
+  assert.equal(e.fondo, FONDO_INICIAL);
+  e.gastar(1, 'error', 'cap1');
+  assert.equal(crearEstado(almacen, { clave: 'represa.v1.ana' }).fondo, FONDO_INICIAL - 1);
+});
+
+test('el resumen de una partida guardada da su nombre, fases terminadas y reputación', () => {
+  const almacen = almacenFalso();
+  const e = crearEstado(almacen, { clave: 'represa.v1.ana' });
+  e.ponerNombre('Ana');
+  e.completarCapitulo('cap1', { estrellas: 3 });
+  e.ganarReputacion(500, 'prueba', 'cap1');
+  const otraPagina = crearEstado(almacen, { clave: null });
+  assert.deepEqual(otraPagina.resumenDePartida('represa.v1.ana'), { nombre: 'Ana', fases: 1, reputacion: 500 });
+  assert.deepEqual(otraPagina.resumenDePartida('represa.v1.nadie'), { nombre: '', fases: 0, reputacion: 0 });
+  assert.deepEqual(e.resumenDePartida('represa.v1.ana'), { nombre: 'Ana', fases: 1, reputacion: 500 }, 'también la partida actual');
+});
+
+test('el ranking es común a los jugadores del navegador: cada partida tiene su fila con su nombre', () => {
+  const almacen = almacenFalso();
+  const e = crearEstado(almacen, { clave: 'represa.v1.ana' });
+  e.ponerNombre('Ana');
+  e.ganarReputacion(2000, 'prueba', 'cap1');
+  e.actualizarRanking(12);
+  e.cambiarPartida('represa.v1.leo');
+  e.ponerNombre('Leo');
+  e.ganarReputacion(1500, 'prueba', 'cap1');
+  e.actualizarRanking(9);
+  assert.deepEqual(crearEstado(almacen, { clave: null }).ranking.map((f) => `${f.nombre} ${f.reputacion}`), ['Ana 2000', 'Leo 1500']);
+});
+
+test('sin almacenamiento, volver a elegir a un jugador (o ir y volver de otro) no borra su partida', () => {
+  const bloqueado = { getItem: () => null, setItem: () => { throw new Error('bloqueado'); }, removeItem: () => {} };
+  const e = crearEstado(bloqueado, { clave: null });
+  e.cambiarPartida('represa.v1.a');
+  e.ponerNombre('Ana');
+  e.gastar(6, 'error', 'cap1');
+  e.cambiarPartida('represa.v1.a');
+  assert.equal(e.perfil.nombre, 'Ana');
+  assert.equal(e.fondo, FONDO_INICIAL - 6);
+  e.cambiarPartida('represa.v1.b');
+  assert.equal(e.fondo, FONDO_INICIAL, 'el otro jugador tiene su propia partida');
+  assert.deepEqual(e.resumenDePartida('represa.v1.a'), { nombre: 'Ana', fases: 0, reputacion: 0 }, 'la lista de jugadores ve su nombre');
+  e.cambiarPartida('represa.v1.a');
+  assert.equal(e.perfil.nombre, 'Ana');
+  assert.equal(e.fondo, FONDO_INICIAL - 6);
 });

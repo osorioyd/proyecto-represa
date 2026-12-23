@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** versión 1.7.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2), el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración), el capítulo 3 con la excavadora, la compuerta y los engranajes de límites (Fase 3, segunda iteración), el capítulo 4 con el nivel del agua, la cinta métrica y el cable que se tiende arrastrando su flecha (Fase 3, tercera iteración), el capítulo 5 en el torno (Fase 3, cuarta iteración) y el capítulo 6 con la compuerta, el resorte, la tarifa y la máquina del tiempo (Fase 3, quinta y última iteración).
+**Estado:** versión 1.8.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2), el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración), el capítulo 3 con la excavadora, la compuerta y los engranajes de límites (Fase 3, segunda iteración), el capítulo 4 con el nivel del agua, la cinta métrica y el cable que se tiende arrastrando su flecha (Fase 3, tercera iteración), el capítulo 5 en el torno (Fase 3, cuarta iteración), el capítulo 6 con la compuerta, el resorte, la tarifa y la máquina del tiempo (Fase 3, quinta y última iteración) y los extras opcionales del mapa: imprevistos, encargos del pueblo y ranking local (Fase 4).
 
 ### Sistema de recompensas
 
@@ -16,6 +16,27 @@ Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingen
 | **Certificado** | Al inaugurar la represa se descarga un PNG "Ingeniero(a) del Río" con el nombre, rango, estrellas, reputación e insignias |
 
 Las reglas están en `js/core/recompensas.js` (módulo puro y probado); la interfaz, en `js/ui/carrera.js`, `js/ui/racha.js`, `js/ui/sonido.js`, `js/ui/celebracion.js` y `js/ui/certificado.js`. Cada capítulo se desbloquea al terminar el anterior.
+
+### Extras del mapa (Fase 4)
+
+Son opcionales y viven en el mapa de la obra, en la partida real (no en el modo práctica ni dentro de los capítulos). Solo dan bonos: fallar no cuesta nada.
+
+| Extra | Cómo funciona |
+|---|---|
+| **Imprevistos** | 5, uno al terminar cada fase de la 1 a la 5 («¡Creciente del río!», «¡Tormenta en el taller!»…). Un cálculo rápido con reloj de 1:30 y 3 intentos. El reloj arranca al atenderlo y sigue corriendo aunque se salga del mapa o se recargue la página. Si se acierta a tiempo: +$2 M y +100 de reputación |
+| **Encargos del pueblo** | 6, uno al terminar cada fase, pedidos por un vecino (la profesora Marta, don Ernesto el panadero…). Sin reloj y con 3 intentos. Si se acierta: +$1 M y +80 de reputación |
+| **Ranking local** | «Mejores obras en este navegador»: las 10 partidas que inauguraron la represa con más reputación (a igual reputación, más fondo), con nombre, fondo, estrellas y fecha. Es común a todos los jugadores del navegador. No hay servidor: los datos no salen del navegador. Se conserva al reiniciar la partida y al borrar un jugador; la fila de la partida actual se actualiza con los bonos y con el nombre del certificado |
+
+Cada extra se juega una sola vez. Las respuestas aceptan números, fracciones y expresiones (`9*pi`, `e-1`), con la misma vista previa «Así lo leo» de los capítulos; un número mal escrito no gasta intentos. Un bono ganado con una fase a medias no cambia el balance ni las estrellas de esa fase. Las reglas están en `js/core/extras.js` y `js/core/ranking.js`; la interfaz, en `js/ui/extras.js` (tablero del pueblo) y `js/ui/ranking.js`.
+
+### Jugadores del navegador (Fase 4)
+
+Varias personas pueden jugar en el mismo navegador, cada una con su propia partida, insignias, racha y nombre de certificado; el ranking es común. La portada muestra «Jugando como …» y el botón «Cambiar de jugador», que abre «¿Quién juega?»:
+
+- La lista de jugadores con su avance (fases y reputación), con «Jugar» y «Borrar» (pide confirmación; la fila del jugador en el ranking se conserva).
+- «Nuevo jugador»: pide el nombre (obligatorio, máximo 40 caracteres, sin repetir el de otro jugador de este navegador) y empieza su partida.
+
+En un navegador sin jugadores, «Empezar la obra» pide el nombre antes de jugar. Cambiar de jugador no recarga la página. La primera vez que se abre esta versión, la partida guardada por una versión anterior pasa a ser el primer jugador, sin mover sus datos. En `localStorage`: `represa.jugadores` (quiénes hay y quién juega), `represa.v1` y `represa.v1.<id>` (la partida de cada jugador) y `represa.ranking` (las mejores obras). Las reglas están en `js/core/jugadores.js` y la interfaz en `js/ui/jugadores.js`.
 
 ## Cómo jugarlo
 
@@ -67,7 +88,7 @@ cd juego
 npm test
 ```
 
-Cubren las sumas de Riemann, la validación de respuestas (números, expresiones constantes y antiderivadas), el fondo/reputación/guardado, las reglas de liquidación de los capítulos 1 y 2, el desbloqueo de capítulos y la construcción de la obra por etapa y por misión.
+Cubren las sumas de Riemann, la validación de respuestas (números, expresiones constantes y antiderivadas), el fondo/reputación/guardado, la lógica de cada capítulo, las recompensas, los extras del mapa (respuestas, reloj, bonos y ranking), el desbloqueo de capítulos y la construcción de la obra por etapa y por misión.
 
 ## Estructura
 
@@ -81,19 +102,26 @@ juego/
 │   │   ├── riemann.js          Δx, puntos de muestra, rectángulos, suma de Riemann
 │   │   ├── respuestas.js       Validación de números, expresiones y antiderivadas
 │   │   ├── rejilla.js          Valores de paso en paso (controles deslizantes y arrastres)
-│   │   ├── estado.js           Fondo de contingencia, reputación, progreso, perfil (insignias) y guardado
+│   │   ├── estado.js           Partida de cada jugador: fondo, reputación, progreso, extras, perfil (insignias y nombre) y guardado
+│   │   ├── jugadores.js        Jugadores del navegador: quiénes hay, quién juega, crear, elegir y borrar
+│   │   ├── ranking.js          Ranking común de las mejores obras del navegador
 │   │   ├── recompensas.js      Racha, objetivos (estrellas), rangos e insignias
+│   │   ├── extras.js           Imprevistos y encargos del mapa (enunciados, reloj y bonos)
 │   │   ├── progreso.js         Qué capítulos se pueden jugar (candados y bandera de desarrollo)
 │   │   └── obra.js             Qué piezas de la represa existen en cada etapa y misión
 │   ├── ui/
 │   │   ├── dom.js              el(), tex() con KaTeX, formato de dinero
 │   │   ├── grafica.js          Gráfica SVG: curvas, regiones y rectángulos
 │   │   ├── arrastre.js         Piezas comunes de los retos sobre una gráfica (arrastre, bandeja, sacudida)
-│   │   ├── hud.js              HUD con cifras flotantes de gastos y reputación
+│   │   ├── hud.js              HUD con cifras flotantes de gastos, bonos y reputación
 │   │   ├── tema.js             Modo claro / oscuro (elección guardada o la del sistema)
 │   │   ├── panelObra.js        Panel "Obra en vivo": visor 3D, misiones y porcentaje
 │   │   ├── aviso.js            Avisos flotantes al completar misiones
-│   │   ├── iconos.js           Íconos SVG (candado, chulo, herramienta)
+│   │   ├── iconos.js           Íconos SVG (candado, chulo, herramienta, medalla, reloj, casa)
+│   │   ├── extras.js           Tablero del pueblo: tarjetas de imprevistos (con reloj) y encargos
+│   │   ├── ranking.js          Sección «Mejores obras en este navegador» del mapa
+│   │   ├── jugadores.js        Portada: selector «¿Quién juega?» (lista, nuevo jugador, borrar)
+│   │   ├── vistaPrevia.js      Vista previa «Así lo leo» de lo que se escribe (preguntas y extras)
 │   │   ├── mision.js           Piezas comunes: encabezados, reglas, estrellas, preguntas encadenadas, sello de fase
 │   │   ├── obra3d.js           Escena 3D de la represa (Three.js)
 │   │   └── pregunta.js         Motor de preguntas: intentos, pistas, cobros y reputación
@@ -147,10 +175,11 @@ juego/
 | Formato o sintaxis inválidos | No se cobran. |
 | Reputación (puntaje) | +100 si aciertas al primer intento, +50 con reintentos, más los bonos de cada capítulo. La racha multiplica los aciertos limpios: ×1,5 desde 3 seguidos y ×2 desde 6. |
 | Estrellas por capítulo | Una por objetivo cumplido: terminar la fase, tomar la decisión óptima y perder como máximo $8 M. |
-| Victoria | Completar las 6 fases con fondo > 0. El ranking se ordena por reputación. |
+| Victoria | Completar las 6 fases con fondo > 0. La partida entra al ranking local, que se ordena por reputación y luego por fondo. |
+| Imprevistos y encargos (opcionales) | Imprevisto acertado a tiempo: +$2 M y +100 de reputación. Encargo acertado: +$1 M y +80. Fallar (3 intentos, o el reloj de 1:30 en los imprevistos) no cuesta nada. |
 | Practicar | Una fase terminada se puede volver a jugar como práctica: no cobra del fondo, no suma reputación ni cambia las estrellas (la obra ya está hecha). |
 
-Las constantes están en `js/ui/pregunta.js` (costos de error y de pista), `js/core/estado.js` (fondo inicial) y `js/core/recompensas.js` (racha, objetivos, rangos e insignias).
+Las constantes están en `js/ui/pregunta.js` (costos de error y de pista), `js/core/estado.js` (fondo inicial), `js/core/recompensas.js` (racha, objetivos, rangos e insignias) y `js/core/extras.js` (reloj, intentos y bonos de los extras, tamaño del ranking).
 
 ### Capítulo 1: Topografía del terreno (Tema 1)
 

@@ -2,7 +2,7 @@
 // Maneja intentos, pistas, cobros al fondo, reputación (con la racha) y la vista previa de fórmulas.
 
 import { el, tex, millones } from './dom.js';
-import { normalizarExpresion } from '../core/respuestas.js';
+import { crearVistaPrevia } from './vistaPrevia.js';
 import { aplicarRacha, multiplicadorRacha, siguienteRacha, MOTIVO_PISTA } from '../core/recompensas.js';
 import { leerRacha, cambiarRacha } from './racha.js';
 import { sonar, SONIDO } from './sonido.js';
@@ -133,13 +133,13 @@ export function crearPregunta(cfg, ctx, alTerminar) {
       placeholder: cfg.marcador ?? '',
       'aria-label': 'Tu respuesta',
     });
-    vistaPrevia = el('div', { class: 'vista-previa', 'aria-hidden': 'true' });
+    vistaPrevia = crearVistaPrevia(ctx.math);
     campo.addEventListener('input', () => {
       quitarAvisoDeEdicion();
       actualizarVista();
     });
     const fila = el('div', { class: 'fila-campo' }, cfg.prefijo ? tex(cfg.prefijo) : null, campo);
-    formulario.append(fila, vistaPrevia);
+    formulario.append(fila, vistaPrevia.nodo);
     enviar = () => evaluar(cfg.verificar(campo.value));
   }
 
@@ -147,18 +147,7 @@ export function crearPregunta(cfg, ctx, alTerminar) {
   formulario.append(el('div', { class: 'acciones' }, botonComprobar, botonPista, contadorIntentos));
 
   function actualizarVista() {
-    const m = ctx.math;
-    if (!m || !campo.value.trim()) {
-      vistaPrevia.replaceChildren();
-      return;
-    }
-    try {
-      const latex = m.parse(normalizarExpresion(campo.value)).toTex({ parenthesis: 'auto', implicit: 'hide' });
-      // \displaystyle: fracciones y raíces a tamaño completo, más fáciles de leer que en línea.
-      vistaPrevia.replaceChildren(el('span', { class: 'vp-etiqueta' }, 'Así lo leo: '), tex(`\\displaystyle ${latex}`));
-    } catch {
-      vistaPrevia.replaceChildren(el('span', { class: 'vp-etiqueta' }, 'Expresión incompleta…'));
-    }
+    vistaPrevia.actualizar(campo.value);
   }
 
   function respuestaActual() {
