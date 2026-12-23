@@ -10,6 +10,7 @@ import { ESTADO_CAPITULO, estadoCapitulo, leerDesbloqueoDev, sePuedeJugar, esPra
 import { el, millones } from './ui/dom.js';
 import { iniciarTema } from './ui/tema.js';
 import { iniciarHud } from './ui/hud.js';
+import { iniciarNavegacion, LUGAR } from './ui/navegacion.js';
 import { icono } from './ui/iconos.js';
 import { estrellasNodo } from './ui/mision.js';
 import { crearPanelObra } from './ui/panelObra.js';
@@ -23,8 +24,10 @@ import { estrellasTotales } from './core/recompensas.js';
 // ---------- Escenas 3D (se cargan aparte: si Three.js falla, el juego sigue sin 3D) ----------
 let escenas = [];
 let alDejarLaPantalla = []; // relojes y suscripciones de la pantalla actual
+let pantallaActual = 0; // cambia con cada pantalla: así una carga lenta sabe si el jugador ya se fue
 
 function limpiarPantalla() {
+  pantallaActual += 1;
   alDejarLaPantalla.forEach((tarea) => tarea());
   alDejarLaPantalla = [];
   escenas.forEach(({ obra }) => obra?.destruir());
@@ -76,6 +79,8 @@ const ctxBase = {
   montarObra,
 };
 
+const navegacion = iniciarNavegacion({ alInicio: () => portada(), alMapa: () => mapa() });
+
 const estadoDeCapitulo = (indice) => estadoCapitulo(CAPITULOS, indice, estado.capitulos, { desbloqueoTotal: leerDesbloqueoDev(almacen) });
 
 // ---------- Jugadores ----------
@@ -118,6 +123,7 @@ function mostrarSelectorJugador(zona) {
 function portada({ elegirJugador = false } = {}) {
   anunciarRacha(null);
   limpiarPantalla();
+  navegacion.marcar(LUGAR.INICIO);
   const hayJugador = Boolean(jugadores.activo);
   const enCurso = hayJugador && (estado.reputacion > 0 || Object.keys(estado.capitulos).length > 0);
   const zonaReinicio = el('div', { class: 'confirmacion', hidden: true });
@@ -149,6 +155,7 @@ function portada({ elegirJugador = false } = {}) {
       zonaJugadores,
     ),
   );
+  window.scrollTo({ top: 0 });
   if (elegirJugador) elegir();
 }
 
@@ -320,6 +327,7 @@ function mapa() {
     return;
   }
   limpiarPantalla();
+  navegacion.marcar(LUGAR.MAPA);
   anunciarRacha(null); // la racha es de cada capítulo: en el mapa no se muestra
   registrarEnRanking();
   const completados = CAPITULOS.filter((c) => estado.capitulos[c.id]).length;
@@ -347,7 +355,6 @@ function mapa() {
       carrera.nodo,
       tablero?.nodo,
       el('ol', { class: 'fases' }, CAPITULOS.map((c, i) => tarjetaFase(c, estadoDeCapitulo(i), visorAvance))),
-      el('div', { class: 'acciones' }, el('button', { type: 'button', class: 'btn btn-sec', onclick: portada }, 'Volver a la portada')),
     ),
   );
   visorAvance.iniciar();
@@ -371,13 +378,16 @@ async function abrirCapitulo(capitulo) {
   // En práctica el capítulo juega con un estado aparte, en memoria: la partida real no cambia.
   const estadoDelCapitulo = practica ? crearEstado(null) : estado;
   limpiarPantalla();
+  navegacion.marcar(LUGAR.FASE, capitulo);
+  const estaPantalla = pantallaActual;
+  const yaSeFue = () => estaPantalla !== pantallaActual; // usó la barra mientras el capítulo cargaba
   app.replaceChildren(el('p', { class: 'cargando' }, 'Cargando capítulo…'));
   try {
     const { default: modulo } = await capitulo.cargar();
+    if (yaSeFue()) return;
     const panel = crearPanelObra(ctxBase, { etapa: capitulo.numero, misiones: modulo.misiones });
     const columna = el('div', { class: 'columna-capitulo' });
     app.replaceChildren(
-      el('nav', { class: 'migas' }, el('button', { type: 'button', class: 'btn btn-texto', onclick: mapa }, '← Mapa de la obra')),
       ...(practica ? [avisoPractica()] : []), // replaceChildren, a diferencia de el(), escribiría «null»
       el('div', { class: 'vista-capitulo' }, columna, panel.nodo),
     );
@@ -387,6 +397,7 @@ async function abrirCapitulo(capitulo) {
     window.scrollTo({ top: 0 });
   } catch (error) {
     console.error(error);
+    if (yaSeFue()) return;
     app.replaceChildren(
       el('div', { class: 'aviso-error' },
         el('h2', {}, 'No se pudo cargar el capítulo'),

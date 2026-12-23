@@ -97,7 +97,18 @@ button { font: inherit; }
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--linea);
 }
-.hud-marca { display: flex; align-items: center; gap: 10px; font: 600 1.05rem var(--f-display); letter-spacing: 0.02em; margin-right: auto; }
+.hud-marca { display: flex; align-items: center; gap: 10px; font: 600 1.05rem var(--f-display); letter-spacing: 0.02em; }
+.hud-nav { display: flex; align-items: center; gap: 4px; margin-right: auto; }
+.nav-lugar { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--radio); background: none; color: var(--tinta-suave); font: 600 0.95rem var(--f-texto); white-space: nowrap; }
+button.nav-lugar { cursor: pointer; }
+button.nav-lugar:hover { background: var(--reja); color: var(--tinta); }
+.nav-lugar[aria-current="page"] { background: var(--rio-suave); color: var(--rio); }
+@media (max-width: 1240px) {
+  .hud-nombre { display: none; } /* con menos ancho, el lugar es para la navegación */
+}
+@media (max-width: 350px) {
+  .hud-marca { display: none; }
+}
 .hud-datos { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; }
 .hud-item { position: relative; display: grid; grid-template-columns: auto auto; gap: 0 10px; align-items: baseline; border-radius: var(--radio); }
 .boton-tema {
@@ -114,8 +125,8 @@ button { font: inherit; }
 }
 .boton-tema:hover { border-color: var(--rio); transform: rotate(-14deg); }
 @media (max-width: 560px) {
-  /* En el celular: marca y botón de tema arriba, cifras abajo, para que el HUD ocupe dos filas. */
-  .hud-datos { order: 3; width: 100%; gap: 16px; }
+  .hud { column-gap: 8px; }
+  .nav-lugar { padding: 0 9px; }
   .boton-tema { width: 34px; height: 34px; }
 }
 .boton-tema .icono-sol { display: none; }
@@ -148,6 +159,16 @@ button { font: inherit; }
 .hud-racha[hidden] { display: none; }
 .hud-racha[data-nivel="medio"] { border-color: var(--marca); background: color-mix(in srgb, var(--marca) 24%, var(--superficie)); color: var(--tinta); }
 .hud-racha[data-nivel="alto"] { border-color: var(--marca); background: var(--marca); color: #1f1a10; animation: latido 1.2s ease-in-out infinite; }
+@media (max-width: 1100px) {
+  /* Cifras más juntas: la barra sigue en una sola fila. */
+  .hud { column-gap: 12px; }
+  .hud-datos { gap: 8px 14px; }
+  .hud-medidor, .hud-rango .hud-medidor { min-width: 100px; }
+}
+@media (max-width: 960px) {
+  /* Sin espacio para una fila: navegación y botones arriba, cifras abajo. */
+  .hud-datos { order: 3; width: 100%; gap: 8px 16px; }
+}
 .boton-sonido:hover { transform: none; }
 .boton-sonido .icono-sonido-no { display: none; }
 .boton-sonido[data-activo="false"] .icono-sonido-si { display: none; }
@@ -260,7 +281,6 @@ button { font: inherit; }
 }
 
 /* ---------- Capítulo ---------- */
-.migas { margin-bottom: 12px; }
 .contenido:has(.vista-capitulo) { max-width: var(--ancho-capitulo); }
 .vista-capitulo { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
 .columna-capitulo { min-width: 0; }
