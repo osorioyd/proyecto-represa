@@ -870,6 +870,53 @@ button { font: inherit; }
   .torno-mesa { grid-template-columns: 1fr; }
 }
 
+/* ---------- Capítulo 6: compuerta, resorte, tarifa y máquina del tiempo ---------- */
+.compuerta-hoja { fill: var(--tinta-suave); }
+.compuerta-agua { fill: color-mix(in srgb, var(--rio) 38%, transparent); }
+.flecha-presion line { stroke: var(--rio); stroke-width: 2.5; }
+.flecha-presion polygon { fill: var(--rio); }
+.viga { fill: var(--marca); stroke: var(--tinta); stroke-width: 1.5; }
+.grafica-arrastre-x { touch-action: none; cursor: ew-resize; user-select: none; }
+.grafica-arrastre-x.grafica-bloqueada { cursor: default; }
+.resorte-dibujo { width: 100%; max-width: 360px; height: auto; justify-self: center; }
+.resorte-espiral { fill: none; stroke: var(--tinta-suave); stroke-width: 3; stroke-linejoin: round; }
+.resorte-placa { fill: var(--marca); }
+.resorte-pared { fill: var(--tinta); }
+.trabajo-relleno { background: var(--marca); }
+.g-perdida { fill: color-mix(in srgb, var(--tinta-suave) 35%, transparent); stroke: none; }
+.muestra-perdida { background: color-mix(in srgb, var(--tinta-suave) 35%, transparent); border: 1px solid var(--tinta-suave); }
+.tarifa-mesa { display: grid; grid-template-columns: minmax(0, 3fr) minmax(150px, 1fr); gap: 12px; align-items: start; }
+.tarifa-caras { display: grid; gap: 10px; }
+.cara-tarjeta { margin: 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); }
+.cara-tarjeta figcaption { display: grid; gap: 2px; font-size: 0.9rem; }
+.cara { width: 56px; height: 56px; flex: none; }
+.cara-fondo { fill: var(--aviso-fondo); stroke: var(--tinta); stroke-width: 2; transition: fill 0.2s ease; }
+.cara-tarjeta[data-animo="0"] .cara-fondo { fill: var(--peligro-fondo); }
+.cara-tarjeta[data-animo="3"] .cara-fondo { fill: var(--ok-fondo); }
+.cara-ojo { fill: var(--tinta); }
+.cara-boca { fill: none; stroke: var(--tinta); stroke-width: 3; stroke-linecap: round; }
+.cara-animo { color: var(--tinta-suave); }
+.tarifa-venta { margin: 0; color: var(--tinta-suave); }
+.maquina-tiempo { display: grid; gap: 10px; }
+.pestanas { display: flex; flex-wrap: wrap; gap: 6px; }
+.pestana { min-height: 40px; padding: 6px 14px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); color: var(--tinta); font: 600 0.9rem var(--f-display); cursor: pointer; }
+.pestana[aria-selected="true"] { border: 2px solid var(--marca); background: color-mix(in srgb, var(--marca) 16%, var(--superficie)); }
+.grafica-tiempo { touch-action: none; user-select: none; }
+.tiempo-hoy { fill: var(--ok-fondo); stroke: var(--ok); stroke-dasharray: 5 4; }
+.tiempo-rotulo { font: 700 13px var(--f-display); fill: var(--ok); }
+.tiempo-pago { fill: var(--marca); stroke: var(--superficie); stroke-width: 1; cursor: grab; }
+.tiempo-pago-arrastrado { fill: var(--rio); cursor: grabbing; }
+.tiempo-segmentos { display: flex; height: 100%; }
+.tiempo-segmento { display: block; height: 100%; background: var(--ok); }
+.tiempo-segmento-par { background: color-mix(in srgb, var(--ok) 65%, var(--tinta)); }
+@media (max-width: 720px) {
+  .tarifa-mesa { grid-template-columns: 1fr; }
+  .tarifa-caras { grid-template-columns: 1fr 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cara-fondo { transition: none; }
+}
+
 /* Confeti de celebración (js/ui/celebracion.js): cada pieza trae su posición, tamaño, color y tiempos en variables. */
 .confeti-capa { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
 .confeti {

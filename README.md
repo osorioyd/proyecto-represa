@@ -2,7 +2,7 @@
 
 Juego web de Cálculo Integral (ACA, CUN). El jugador es la ingeniera o el ingeniero jefe de una firma que diseña, construye y financia una mini hidroeléctrica para San Rafael del Río. Cada fase de la obra se resuelve con integrales.
 
-**Estado:** versión 1.6.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2), el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración), el capítulo 3 con la excavadora, la compuerta y los engranajes de límites (Fase 3, segunda iteración), el capítulo 4 con el nivel del agua, la cinta métrica y el cable que se tiende arrastrando su flecha (Fase 3, tercera iteración) y el capítulo 5 en el torno (Fase 3, cuarta iteración).
+**Estado:** versión 1.7.0. Los seis capítulos son jugables, con sistema de recompensas (Fase 1 del plan para volver el juego más interactivo), el capítulo 1 convertido en retos interactivos (Fase 2), el capítulo 2 convertido en la máquina de integrales (Fase 3, primera iteración), el capítulo 3 con la excavadora, la compuerta y los engranajes de límites (Fase 3, segunda iteración), el capítulo 4 con el nivel del agua, la cinta métrica y el cable que se tiende arrastrando su flecha (Fase 3, tercera iteración), el capítulo 5 en el torno (Fase 3, cuarta iteración) y el capítulo 6 con la compuerta, el resorte, la tarifa y la máquina del tiempo (Fase 3, quinta y última iteración).
 
 ### Sistema de recompensas
 
@@ -127,7 +127,11 @@ juego/
 │       │   ├── tanque.js       Decisión: el tanque hidroneumático diseñado libre en el torno
 │       │   └── capitulo.js     Misiones 1-3, la decisión del tanque y la interventoría
 │       └── cap6-negocio/
-│           ├── logica.js       Fuerza hidrostática, resorte, mercado y valor presente de las ofertas
+│           ├── logica.js       Fuerza hidrostática, viga, resorte, mercado con tarifa, valor presente y pagos
+│           ├── compuerta.js    Reto: subir el agua (flechas de presión) y poner la viga de refuerzo
+│           ├── resorte.js      Reto: comprimir el resorte arrastrando; una barra acumula el trabajo
+│           ├── tarifa.js       Reto: el deslizador de la tarifa, con las caras del alcalde y la empresa
+│           ├── tiempo.js       La máquina del tiempo: traer los pagos de cada oferta al presente
 │           └── capitulo.js     Misiones 1-4, la decisión de la venta, la interventoría y el balance final
 ├── scripts/servidor.mjs        Servidor local sin caché para desarrollo (npm start)
 └── tests/                      Pruebas con node:test
@@ -206,11 +210,13 @@ Son los tres ejemplos resueltos de las diapositivas del Tema 7, adaptados a la o
 
 ### Capítulo 6: Muro, compuertas y negocio (Tema 8)
 
-1. **Las compuertas (fuerza hidrostática):** compuerta de 5 m × 3 m con el borde superior al nivel del agua. F = ∫₀³ (1000)(9,8)·y·5 dy = 220 500 N; la mitad de abajo (de 1,5 a 3 m) soporta 165 375 N, tres cuartos del total.
-2. **La compuerta del vertedero (trabajo, ley de Hooke):** 4000 N comprimen el resorte 0,2 m, así que k = 20 000 N/m. El trabajo de 0,2 a 0,4 m es ∫ 20000x dx = 1200 J.
-3. **La tarifa del pueblo (excedentes):** D(q) = 50 − 0,05q² y S(q) = 14 + 0,04q² se equilibran en Q₀ = 20 y P₀ = 30. EC = 800/3 y EP = 640/3.
-4. **El valor de la energía (valor presente, r = 10 %, 10 años):** el contrato fijo de 10 M/año vale 100(1 − e⁻¹) ≈ 63,21; el creciente 4 + 1,2t vale 160 − 280e⁻¹ ≈ 56,99 (por partes). Los dos suman 100 M en pagos.
-5. **Decisión apoyada en matemáticas:** a quién venderle la energía. Hay tres ofertas: pago único de $60 M, **contrato fijo (VP 63,21, óptimo, +150 de reputación)** y contrato creciente (VP 56,99). Se pierde la diferencia de valor presente frente a la mejor.
+El capítulo 6 se juega arrastrando sobre las gráficas: el agua contra la compuerta, el resorte del vertedero, la tarifa del pueblo y los pagos de cada oferta en la máquina del tiempo. Cada reto también tiene su control deslizante (y el teclado). Lo que se deja sin mover es un aviso que no se cobra; un intento errado cobra la revisión técnica y el mensaje explica qué pasó; cuando el reto queda resuelto aparece la bandeja con la integral planteada. Cada misión cierra con una sola respuesta escrita ("firma del ingeniero").
+
+1. **Las compuertas (fuerza hidrostática):** compuerta de 5 m × 3 m vista de lado. El jugador sube el agua (de 0,25 en 0,25 m) y aparecen flechas de presión que crecen con la profundidad; luego pone la viga de refuerzo (de 0,05 en 0,05 m) para que las dos partes de la compuerta reciban la misma fuerza: 49000∫₀ᵈ y dy = 49000∫ᵈ³ y dy → d = 3/√2 ≈ 2,12 m (sirven 2,10 y 2,15). Comprobar antes de que el agua llegue al borde es un aviso gratis; una viga errada dice cómo se reparte la fuerza (con la viga en la mitad, la parte de abajo carga el 75 %). Firma: F = ∫₀³ (1000)(9,8)·y·5 dy = 220 500 N.
+2. **La compuerta del vertedero (trabajo, ley de Hooke):** k = 20 000 N/m. El jugador comprime el resorte arrastrando sobre F(x) = 20000x (de 0,01 en 0,01 m, desde 0,2 m); el área bajo F se sombrea y una barra acumula el trabajo, sin cifras (cada cuadro de la gráfica vale 100 J). Una creciente pequeña trae 500 J: 10000(x² − 0,04) = 500 → x = 0,3 m. Firma: el trabajo de 0,2 a 0,4 m, ∫ 20000x dx = 1200 J.
+3. **La tarifa del pueblo (excedentes):** D(q) = 50 − 0,05q² y S(q) = 14 + 0,04q². Con el deslizador de la tarifa (de 15 a 49, de 0,5 en 0,5) se vende lo menor entre lo que pide el pueblo y lo que ofrece la central; las áreas EC y EP cambian en vivo, una zona gris muestra lo que se pierde para todos y el alcalde y la empresa reaccionan con su cara. La tarifa justa es el equilibrio: D = S en Q₀ = 20, P₀ = 30 (cerca de ahí la ganancia total casi no cambia, así que hay que calcularlo). Firma: EC = 800/3 (la central gana EP = 640/3).
+4. **El valor de la energía (valor presente, r = 10 %, 10 años):** firma del contrato creciente 4 + 1,2t: VP = 160 − 280e⁻¹ ≈ 56,99 (por partes), con tolerancia estricta para que la aproximación de la máquina del tiempo (57,03) no pase.
+5. **Decisión apoyada en matemáticas, con la máquina del tiempo:** a quién venderle la energía. En la máquina, cada oferta tiene sus pagos anuales sobre una línea de tiempo; al arrastrar uno hacia «Hoy» se encoge por e^(−0,1t) y se suma a lo que la oferta vale hoy (también con «Traer el siguiente» y «Traer todos»). Así se ve que los dos contratos suman 100 M pero no valen lo mismo hoy. Las ofertas: pago único de $60 M, **contrato fijo (VP 63,21, óptimo, +150 de reputación)** y contrato creciente (VP 56,99). Se pierde la diferencia de valor presente frente a la mejor.
 6. **Interventoría e inauguración:** liquida la venta, completa la obra al 100 % (el campamento se desmonta, el canal lleva agua y el pueblo se ilumina) y muestra el balance de toda la obra: fondo final, reputación total y estrellas.
 
 Son los ejemplos resueltos de las diapositivas del Tema 8, adaptados a la obra. En el de excedentes se ajustó la oferta para que el equilibrio sea exacto (la diapositiva redondea Q₀ ≈ 16,3).
