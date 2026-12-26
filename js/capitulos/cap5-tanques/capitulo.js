@@ -24,6 +24,7 @@ import {
   liquidarTanque,
   reputacionTanque,
 } from './logica.js';
+import { PROCEDIMIENTOS } from './procedimientos.js';
 
 const CAP = 'cap5';
 const ETAPA = 5;
@@ -44,7 +45,7 @@ export default {
     const { estado } = ctx;
     // Lo resuelto se guarda al momento: al volver al capítulo se retoma donde quedó, sin cobrar ni sumar dos veces.
     const memoria = estado.capituloEnCurso(CAP);
-    const ctxCap = { ...ctx, capitulo: CAP, memoria };
+    const ctxCap = { ...ctx, capitulo: CAP, memoria, procedimientos: PROCEDIMIENTOS };
     const { fondo: fondoAlInicio, reputacion: repAlInicio } = memoria.inicio;
     const completarMision = (indice, resultado) => ctx.completarMision?.(indice, { silencioso: Boolean(resultado?.restaurada) });
     let tanqueElegido = null;

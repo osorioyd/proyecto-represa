@@ -437,6 +437,11 @@ button.nav-lugar:hover { background: var(--reja); color: var(--tinta); }
 .retro-aviso { background: var(--aviso-fondo); color: var(--aviso); }
 .pista { border-left: 3px solid var(--marca); padding: 4px 12px; }
 .solucion { border-left: 3px solid var(--rio); padding: 4px 12px; overflow-x: auto; overflow-y: hidden; }
+.procedimiento { margin-top: 8px; }
+.procedimiento summary { cursor: pointer; width: fit-content; padding: 6px 0; font-weight: 600; color: var(--rio); }
+.procedimiento-lista { margin: 4px 0 0; padding-left: 1.4em; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.procedimiento-lista li::marker { font-weight: 700; color: var(--rio); }
+.procedimiento-lista .tex-bloque { overflow-x: auto; overflow-y: hidden; }
 .tex-bloque { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 
 /* ---------- Liquidación ---------- */
@@ -594,6 +599,14 @@ button.nav-lugar:hover { background: var(--reja); color: var(--tinta); }
 .aviso-icono { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ok); color: var(--superficie); font-weight: 700; }
 .aviso-cuerpo { display: grid; gap: 2px; font-size: 0.9rem; }
 .aviso-cuerpo span { color: var(--tinta-suave); }
+@media (max-width: 700px) {
+  /* Lo que queda debajo del aviso se puede seguir tocando. */
+  .avisos { right: 8px; bottom: 8px; width: calc(100vw - 16px); pointer-events: none; }
+  .avisos .btn { pointer-events: auto; }
+  .aviso { padding: 6px 10px; gap: 10px; }
+  .aviso-icono { width: 24px; height: 24px; }
+  .aviso-cuerpo { font-size: 0.82rem; }
+}
 
 /* ---------- Cierre de fase ---------- */
 .fase-completada { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; background: var(--ok-fondo); border-radius: var(--radio); padding: 18px; }
@@ -730,7 +743,7 @@ button.nav-lugar:hover { background: var(--reja); color: var(--tinta); }
 .maquina-pieza .pieza, .maquina-pieza .pieza * { pointer-events: auto; }
 /* Tampoco dentro de una parte: la caja del radical (.hide-tail, svg) cubre el radicando; solo su trazo (path) se puede tocar. */
 .maquina-pieza .pieza :is(.vlist-t, .vlist-r, .vlist, .vlist-s, .pstrut, .hide-tail, svg) { pointer-events: none; }
-.maquina-pieza .pieza { cursor: pointer; border-radius: 4px; outline: 1px dashed color-mix(in srgb, var(--marca) 70%, transparent); outline-offset: 2px; transition: background-color 0.12s ease; }
+.maquina-pieza .pieza { cursor: pointer; padding: 1px 8px; margin: 0 2px; border-radius: 4px; outline: 1px dashed color-mix(in srgb, var(--marca) 70%, transparent); outline-offset: 2px; transition: background-color 0.12s ease; }
 .maquina-pieza .pieza:hover { background: color-mix(in srgb, var(--marca) 16%, transparent); }
 .maquina-pieza .pieza:focus-visible { outline: 3px solid var(--rio); }
 .maquina-pieza .pieza-elegida { background: color-mix(in srgb, var(--marca) 30%, transparent); outline: 2px solid var(--marca); }

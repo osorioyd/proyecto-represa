@@ -65,7 +65,7 @@ scripts/          Servidor local
 tests/            Pruebas con node:test
 ```
 
-Cada capítulo separa sus cálculos (`logica.js`, con pruebas) de sus pantallas (`capitulo.js` y un archivo por reto).
+Cada capítulo separa sus cálculos (`logica.js`, con pruebas) de sus pantallas (`capitulo.js` y un archivo por reto). El paso a paso de cada pregunta está en `procedimientos.js`.
 
 Librerías, desde CDN: KaTeX (fórmulas), math.js (expresiones) y Three.js (3D). Sin WebGL, el juego funciona igual, pero sin la vista 3D.
 

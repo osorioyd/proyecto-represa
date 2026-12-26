@@ -120,7 +120,7 @@ function crearTarjeta(extra, { estado, ctx, alTerminar }) {
           return;
         }
         if (revision.motivo === 'formato') {
-          avisar(MENSAJE_FORMATO); // un número mal escrito no gasta intentos
+          avisar(revision.mensaje ?? MENSAJE_FORMATO); // un número mal escrito no gasta intentos
           return;
         }
         estado.anotarIntentoExtra(extra.id);

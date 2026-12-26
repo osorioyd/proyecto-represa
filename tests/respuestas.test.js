@@ -98,3 +98,37 @@ test('normalizarExpresion traduce la notación del jugador a la de math.js', asy
   assert.equal(normalizarExpresion('17,333'), '17.333', 'la coma decimal se lee como punto');
   assert.equal(normalizarExpresion('15*ln(10)'), '15*log(10)');
 });
+
+test('los mensajes de escritura dicen qué corregir', async () => {
+  const { explicarEscritura } = await import('../js/core/respuestas.js');
+  const casos = [
+    ['', /Escribe tu respuesta/],
+    ['2*(x + 1', /Falta cerrar/],
+    ['2*x + 1)', /de más/],
+    ['sen^2(x)', /sen\(x\)\^2/],
+    ['ln x', /ln\(x\)/],
+    ['senx', /sen\(x\)/],
+    ['x + 1 +', /termina en/],
+    ['2,5*x', /punto/],
+    ['xe^(2*x)', /«xe»/],
+    ['3*y', /«y»/],
+  ];
+  for (const [texto, esperado] of casos) assert.match(explicarEscritura(texto, ['x']), esperado, texto);
+  assert.equal(explicarEscritura('2*x + ln(x) - e^(-x)', ['x']), null, 'sin un problema conocido no inventa uno');
+});
+
+test('una respuesta mal escrita trae su explicación y no se confunde con un cálculo errado', async () => {
+  const { verificarValor } = await import('../js/core/respuestas.js');
+  const mala = verificarAntiderivada(compilar, 'x*(2', (x) => x);
+  assert.equal(mala.motivo, 'sintaxis');
+  assert.match(mala.mensaje, /Falta cerrar/);
+  assert.match(verificarValor(compilar, '3*(2', 6).mensaje, /Falta cerrar/);
+  assert.match(verificarNumero('', 6).mensaje, /Escribe tu respuesta/);
+  assert.equal(verificarNumero('5', 6).mensaje, undefined);
+});
+
+test('normalizarExpresion entiende los símbolos del teclado del celular: ², ³, √ y π', async () => {
+  const { normalizarExpresion } = await import('../js/core/respuestas.js');
+  assert.equal(normalizarExpresion('x² + √(x) + 9π/4'), 'x^2 + sqrt(x) + 9(pi)/4');
+  assert.equal(normalizarExpresion('x³'), 'x^3');
+});

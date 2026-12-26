@@ -29,6 +29,7 @@ import {
   liquidarOferta,
   reputacionOferta,
 } from './logica.js';
+import { PROCEDIMIENTOS } from './procedimientos.js';
 
 const CAP = 'cap6';
 const ETAPA = 6;
@@ -50,7 +51,7 @@ export default {
     const { estado } = ctx;
     // Lo resuelto se guarda al momento: al volver al capítulo se retoma donde quedó, sin cobrar ni sumar dos veces.
     const memoria = estado.capituloEnCurso(CAP);
-    const ctxCap = { ...ctx, capitulo: CAP, memoria };
+    const ctxCap = { ...ctx, capitulo: CAP, memoria, procedimientos: PROCEDIMIENTOS };
     const { fondo: fondoAlInicio, reputacion: repAlInicio } = memoria.inicio;
     const completarMision = (indice, resultado) => ctx.completarMision?.(indice, { silencioso: Boolean(resultado?.restaurada) });
     let ofertaElegida = null;
@@ -114,7 +115,7 @@ export default {
           'de modo que las dos partes de la compuerta, la de arriba y la de abajo, reciban la misma fuerza.',
         ),
         pista: parrafo('La fuerza hasta la profundidad ', tex('d'), ' es ', tex('49000\\int_0^{d} y\\,dy = 24500\\,d^2'), '. Iguálala con la mitad del total.'),
-        solucion: parrafo(tex('24500\\,d^2 = \\tfrac{220500}{2} \\Rightarrow d^2 = 4.5 \\Rightarrow d = \\tfrac{3}{\\sqrt{2}} \\approx 2{,}12\\ \\text{m}'), ' (sirven 2,10 y 2,15).'),
+        solucion: parrafo(tex('\\tfrac{d^2}{2} = \\tfrac12\\cdot\\tfrac{3^2}{2} \\Rightarrow d^2 = 4{,}5 \\Rightarrow d = \\tfrac{3}{\\sqrt{2}} \\approx 2{,}12\\ \\text{m}'), ' (sirven 2,10 y 2,15).'),
       }),
       {
         id: 'cap6-compuerta-fuerza',

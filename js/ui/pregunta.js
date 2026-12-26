@@ -3,6 +3,7 @@
 
 import { el, tex, millones } from './dom.js';
 import { crearVistaPrevia } from './vistaPrevia.js';
+import { crearProcedimiento } from './procedimiento.js';
 import { aplicarRacha, multiplicadorRacha, siguienteRacha, MOTIVO_PISTA } from '../core/recompensas.js';
 import { leerRacha, cambiarRacha } from './racha.js';
 import { sonar, SONIDO } from './sonido.js';
@@ -14,7 +15,7 @@ export const REP_PRIMER_INTENTO = 100;
 export const REP_CON_REINTENTOS = 50;
 
 const MENSAJES = {
-  formato: 'No entendí el número. Escribe, por ejemplo, 8/3 o 2.667.',
+  formato: 'No entendí el número. Escribe, por ejemplo, 7/2 o 3,5.', // un ejemplo que no sea respuesta de ninguna pregunta
   sintaxis: 'La expresión tiene un error de escritura. Revisa paréntesis y operadores (usa * y ^).',
   'no-coincide': 'El cálculo no coincide.',
   incompleto: 'Completa el reto antes de comprobar.',
@@ -36,7 +37,8 @@ const MENSAJES = {
  * @param {string} [cfg.prefijo]    LaTeX que antecede al campo, p. ej. 'Δx ='
  * @param {Node|string} cfg.pista
  * @param {Node|string} cfg.solucion   explicación mostrada al resolver o agotar intentos
- * @param {object} ctx  { estado, capitulo, math, memoria?, practica? }
+ * @param {{texto: string, formula?: string}[]} [cfg.pasos]  paso a paso; por defecto, el de `ctx.procedimientos` con ese id
+ * @param {object} ctx  { estado, capitulo, math, memoria?, practica?, procedimientos? }
  *   memoria: { leer(id), guardar(id, registro) } del capítulo en curso. Con ella la pregunta recuerda
  *   intentos, pista, respuesta y resultado; al volver se muestra como quedó, sin cobrar ni sumar otra vez.
  * @param {(r:{acierto:boolean, intentos:number, restaurada:boolean}) => void} alTerminar
@@ -199,7 +201,12 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     formulario.querySelectorAll('input, button').forEach((n) => { n.disabled = true; });
     widget?.bloquear?.();
     zonaSolucion.hidden = false;
-    zonaSolucion.replaceChildren(el('strong', {}, acierto ? 'Solución: ' : 'Así se resolvía: '), cfg.solucion);
+    const pasos = cfg.pasos ?? ctx.procedimientos?.[cfg.id];
+    zonaSolucion.replaceChildren(
+      el('strong', {}, acierto ? 'Solución: ' : 'Así se resolvía: '),
+      cfg.solucion,
+      ...(pasos ? [crearProcedimiento(pasos, { abierto: !acierto })] : []),
+    );
     if (!restaurada) recordar();
     const avisar = () => alTerminar({ acierto, intentos, restaurada });
     // Al restaurar, la pregunta aún no está en la página: se avisa cuando termine de insertarse.

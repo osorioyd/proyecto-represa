@@ -29,6 +29,7 @@ import {
   revisarSumatoria,
   revisarParejas,
 } from './logica.js';
+import { PROCEDIMIENTOS, procedimientoDx } from './procedimientos.js';
 
 const NOMBRE_METODO = {
   izquierda: 'Extremo izquierdo',
@@ -77,7 +78,7 @@ export default {
     const { estado } = ctx;
     // Lo resuelto se guarda al momento: al volver al capítulo se retoma donde quedó, sin cobrar ni sumar dos veces.
     const memoria = estado.capituloEnCurso(CAP);
-    const ctxCap = { ...ctx, capitulo: CAP, memoria };
+    const ctxCap = { ...ctx, capitulo: CAP, memoria, procedimientos: PROCEDIMIENTOS };
     const { fondo: fondoAlInicio, reputacion: repAlInicio } = memoria.inicio;
     const completarMision = (indice, resultado) => ctx.completarMision?.(indice, { silencioso: Boolean(resultado?.restaurada) });
     const declaracion = { n: null, puntos: null, metodo: null, estimado: null };
@@ -229,10 +230,11 @@ export default {
         tipo: 'numero',
         enunciado: parrafo('Firma del vuelo: con tus ', tex(`n = ${n}`), ' pasadas sobre ', tex('[0, 4]'), ', ¿cuánto mide el ancho ', tex('\\Delta x'), ' de cada franja, en hm?'),
         prefijo: '\\Delta x =',
-        marcador: 'Fracción o decimal, p. ej. 3/7',
+        marcador: 'Fracción o decimal, p. ej. 7/2 o 3,5',
         verificar: (v) => verificarNumero(v, dx),
         pista: parrafo('Usa ', tex('\\Delta x = \\frac{b - a}{n}'), '.'),
         solucion: parrafo(tex(`\\Delta x = \\frac{4 - 0}{${n}} = ${numeroTex(dx)}\\ \\text{hm}`)),
+        pasos: procedimientoDx(n),
       }, ctxCap, (r) => { anotar(r); completarMision(MISION.VUELO, r); mision2(); }));
     }
 
@@ -283,7 +285,7 @@ export default {
             parrafo('¿Cuál es el área exacta del sector, ', tex('\\lim_{n\\to\\infty} R_n'), ', en hectáreas?'),
           ],
           prefijo: 'A =',
-          marcador: 'Fracción o decimal, p. ej. 5/4',
+          marcador: 'Fracción o decimal, p. ej. 7/2 o 3,5',
           verificar: (v) => verificarNumero(v, SECTOR.areaExacta),
           pista: parrafo('Cuando ', tex('n'), ' es muy grande, ', tex('n(n+1)(2n+1) \\approx 2n^3'), '.'),
           solucion: parrafo(tex('\\lim_{n\\to\\infty} \\frac{8}{6}\\cdot\\frac{2n^3 + 3n^2 + n}{n^3} = \\frac{8}{6}\\cdot 2 = \\frac{8}{3} \\approx 2.667\\ \\text{ha}')),
