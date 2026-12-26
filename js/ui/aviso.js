@@ -3,6 +3,7 @@
 import { el } from './dom.js';
 
 const DURACION_MS = 5200;
+const PANTALLA_ANGOSTA = '(max-width: 700px)';
 let region = null;
 
 function regionAvisos() {
@@ -26,6 +27,9 @@ export function mostrarAviso({ titulo, texto, accion }) {
     el('div', { class: 'aviso-cuerpo' }, el('strong', {}, titulo), texto ? el('span', {}, texto) : null),
     boton,
   );
-  regionAvisos().append(tarjeta);
+  const avisos = regionAvisos();
+  // En el celular los avisos apilados tapan el ejercicio: queda solo el más reciente.
+  if (window.matchMedia?.(PANTALLA_ANGOSTA).matches) avisos.replaceChildren(tarjeta);
+  else avisos.append(tarjeta);
   setTimeout(cerrar, DURACION_MS);
 }

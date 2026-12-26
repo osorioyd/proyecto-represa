@@ -101,8 +101,11 @@ test('el tablero tiene las cuatro herramientas del taller', () => {
 test('cada máquina pide una herramienta del tablero y tiene un atasco para cada herramienta equivocada', () => {
   const ids = HERRAMIENTAS.map((h) => h.id);
   for (const [nombre, maquina] of Object.entries(MAQUINAS)) {
-    assert.ok(ids.includes(maquina.herramienta), nombre);
-    for (const otra of ids.filter((id) => id !== maquina.herramienta)) assert.ok(maquina.atascos[otra], `${nombre}: ${otra}`);
+    assert.ok(maquina.herramientas.length > 0 && maquina.herramientas.every((id) => ids.includes(id)), nombre);
+    for (const otra of ids.filter((id) => !maquina.herramientas.includes(id))) {
+      const textos = [maquina.atascos[otra], maquina.desvios?.[otra]].filter(Boolean);
+      assert.equal(textos.length, 1, `${nombre}: ${otra} se atasca o es un desvío, no las dos cosas`);
+    }
   }
 });
 
@@ -114,8 +117,16 @@ test('sin herramienta, o con pasos sin elegir, la máquina no arranca y no se co
   assert.equal(revisarMaquina(MAQUINAS.rio, undefined).estado, 'incompleta');
 });
 
-test('una herramienta equivocada atasca la máquina con su mensaje, aunque falten pasos', () => {
-  const r = revisarMaquina(MAQUINAS.partes, { herramienta: 'sustitucion', elecciones: [] });
+test('una herramienta equivocada no se revisa (ni se cobra) hasta que el reto está completo', () => {
+  for (const [nombre, maquina] of Object.entries(MAQUINAS)) {
+    for (const { id } of HERRAMIENTAS) {
+      assert.equal(revisarMaquina(maquina, { herramienta: id, elecciones: [] }).estado, 'incompleta', `${nombre}: ${id}`);
+    }
+  }
+});
+
+test('una herramienta equivocada atasca la máquina con su mensaje', () => {
+  const r = revisarMaquina(MAQUINAS.partes, { herramienta: 'sustitucion', elecciones: ['alg'] });
   assert.equal(r.estado, 'herramienta');
   assert.equal(r.mensaje, MAQUINAS.partes.atascos.sustitucion);
 });
@@ -148,6 +159,29 @@ test('misión 3: u = cos x en sen³x·cos²x; x = 3 sen θ en la compuerta', () 
   assert.equal(revisarMaquina(MAQUINAS.compuerta, { herramienta: 'trigonometrica', elecciones: ['sec'] }).estado, 'eleccion');
 });
 
+test('la vibradora también se resuelve con sustitución, porque u = cos x lo es', () => {
+  const conSustitucion = revisarMaquina(MAQUINAS.potencias, { herramienta: 'sustitucion', elecciones: ['cos'] });
+  assert.deepEqual(conSustitucion, revisarMaquina(MAQUINAS.potencias, { herramienta: 'trigonometrica', elecciones: ['cos'] }));
+  assert.equal(revisarMaquina(MAQUINAS.potencias, { herramienta: 'sustitucion', elecciones: ['sen'] }).estado, 'eleccion');
+});
+
+test('un camino válido que no es el del tablero es un desvío: orienta sin contar como error', () => {
+  const casos = [
+    [MAQUINAS.compuerta, 'sustitucion', 'sen'],
+    [MAQUINAS.rio, 'trigonometrica', 'den'],
+    [MAQUINAS.andes, 'trigonometrica', 'interior'],
+  ];
+  for (const [maquina, herramienta, eleccion] of casos) {
+    const r = revisarMaquina(maquina, { herramienta, elecciones: [eleccion] });
+    assert.equal(r.estado, 'desvio', herramienta);
+    assert.equal(r.mensaje, maquina.desvios[herramienta]);
+    assert.equal(r.tex, undefined, 'no muestra la integral resuelta');
+  }
+  const malCambio = revisarMaquina(MAQUINAS.compuerta, { herramienta: 'sustitucion', elecciones: ['tan'] });
+  assert.equal(malCambio.estado, 'eleccion');
+  assert.match(malCambio.mensaje, /tan/, 'explica el cambio que se eligió, no otro');
+});
+
 test('misión 4: con los dos factores tapados, las fracciones parciales dan A = 2 y B = 3', () => {
   const r = revisarMaquina(MAQUINAS.fracciones, { herramienta: 'fracciones', elecciones: [['f2', 'f1']] });
   assert.equal(r.estado, 'correcta');
@@ -173,7 +207,7 @@ test('toda combinación de partes con la herramienta correcta da un resultado co
   }), [[]]);
   for (const [nombre, maquina] of Object.entries(MAQUINAS)) {
     for (const elecciones of combinaciones(maquina.pasos)) {
-      const r = revisarMaquina(maquina, { herramienta: maquina.herramienta, elecciones });
+      const r = revisarMaquina(maquina, { herramienta: maquina.herramientas[0], elecciones });
       assert.ok(['correcta', 'eleccion'].includes(r.estado), `${nombre} ${elecciones}`);
       assert.ok(r.tex && !/[\u0000-\u001f]/.test(r.tex + (r.nota ?? '')), `${nombre} ${elecciones}`);
       if (r.estado === 'eleccion') assert.ok(r.mensaje, `${nombre} ${elecciones}`);

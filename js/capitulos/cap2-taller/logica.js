@@ -111,7 +111,9 @@ export const NO_ES_COCIENTE = 'No es un cociente de polinomios: no hay fraccione
 export const NO_ES_TRIGONOMETRICA = 'No hay potencias trigonométricas ni raíces de a² ± x²: esta herramienta no encaja.';
 
 /**
- * Máquinas del capítulo. Cada paso es de tipo:
+ * Máquinas del capítulo. `herramientas`: las que resuelven la integral; `atascos`: por qué no sirve cada una de las demás;
+ * `desvios`: herramientas que también llegan, pero que no son las del tablero (orientan y no cuentan como error).
+ * Cada paso es de tipo:
  * - 'pieza': señalar una parte de la integral (las partes van marcadas en `tex` con \htmlData y nombradas en `opciones`);
  * - 'carta': elegir una de las `opciones`;
  * - 'cubrir': tapar todas las partes que tienen algo que `revelar` (método de cubrimiento).
@@ -119,11 +121,13 @@ export const NO_ES_TRIGONOMETRICA = 'No hay potencias trigonométricas ni raíce
  */
 export const MAQUINAS = Object.freeze({
   rio: {
-    herramienta: 'sustitucion',
+    herramientas: ['sustitucion'],
     atascos: {
-      partes: 'Por partes, con u = 30t y dv = dt/(t² + 1), queda 30t·arctan t − 30 ∫ arctan t dt: otra integral por partes.',
-      trigonometrica: 't = tan θ también llega, pero con más pasos: aquí hay una herramienta más directa.',
+      partes: 'Por partes, lo mejor que se logra es 30t·arctan t − 30 ∫ arctan t dt: otra integral por partes. Busca una parte cuya derivada ya esté en la integral.',
       fracciones: 't² + 1 no se factoriza en los reales: no hay fracciones parciales que separar.',
+    },
+    desvios: {
+      trigonometrica: 'Vas por un camino válido: t = tan θ también llega, pero con más pasos. La derivada de t² + 1 ya está en la integral: hay una herramienta más directa.',
     },
     pasos: [{
       tipo: 'pieza',
@@ -140,16 +144,18 @@ export const MAQUINAS = Object.freeze({
       num: {
         ok: false,
         tex: '\\int_0^{90} \\frac{u}{(u/30)^2+1}\\,\\frac{du}{30}',
-        mensaje: 'Con u = 30t el denominador queda (u/30)² + 1: la integral no se simplificó.',
+        mensaje: 'Con u = 30t el denominador queda (u/30)² + 1: la integral no se simplificó. Como u conviene la parte cuya derivada aparece multiplicando.',
       },
     }),
   },
   andes: {
-    herramienta: 'sustitucion',
+    herramientas: ['sustitucion'],
     atascos: {
-      partes: 'Por partes, con u = t y dv = √(t² + 16) dt, hallar v ya exige una sustitución.',
-      trigonometrica: 't = 4 tan θ también llega, pero da ∫ 64 tan θ sec³θ dθ: hay una herramienta más directa.',
+      partes: 'Por partes habría que integrar √(t² + 16), y eso ya exige otra técnica. Busca una parte cuya derivada ya esté en la integral.',
       fracciones: NO_ES_COCIENTE,
+    },
+    desvios: {
+      trigonometrica: 'Vas por un camino válido: t = 4 tan θ también llega, pero da ∫ 64 tan θ sec³θ dθ. Hay una herramienta más directa.',
     },
     pasos: [{
       tipo: 'pieza',
@@ -171,14 +177,14 @@ export const MAQUINAS = Object.freeze({
       t: {
         ok: false,
         tex: '\\int_0^3 u\\sqrt{u^2+16}\\,du',
-        mensaje: 'Con u = t, du = dt y la integral queda igual: la máquina no avanzó.',
+        mensaje: 'Con u = t, du = dt y la integral queda igual: la máquina no avanzó. Como u conviene la parte cuya derivada aparece multiplicando.',
       },
     }),
   },
   partes: {
-    herramienta: 'partes',
+    herramientas: ['partes'],
     atascos: {
-      sustitucion: 'Con u = 2x queda ¼ ∫ u·eᵘ du: el mismo producto de antes, la máquina no avanzó.',
+      sustitucion: 'Una sustitución no separa este producto: incluso con u = 2x queda ¼ ∫ u·eᵘ du, otra x por una exponencial.',
       trigonometrica: NO_ES_TRIGONOMETRICA,
       fracciones: NO_ES_COCIENTE,
     },
@@ -186,7 +192,7 @@ export const MAQUINAS = Object.freeze({
       tipo: 'pieza',
       instruccion: 'Señala la parte que será u; el resto será dv.',
       tex: () => `\\int ${pieza('alg', 'x')}\\,${pieza('exp', 'e^{2x}')}\\,dx`,
-      opciones: { alg: 'u = x', exp: 'u = e²ˣ' },
+      opciones: { alg: 'u = x, dv = e²ˣ dx', exp: 'u = e²ˣ, dv = x dx' },
     }],
     revisar: segunEleccion({
       alg: {
@@ -202,9 +208,9 @@ export const MAQUINAS = Object.freeze({
     }),
   },
   ciclica: {
-    herramienta: 'partes',
+    herramientas: ['partes'],
     atascos: {
-      sustitucion: 'Con u = −x queda −∫ eᵘ sen(−u) du: el mismo producto, la máquina no avanzó.',
+      sustitucion: 'Una sustitución no separa este producto: incluso con u = −x queda ∫ eᵘ sen u du, otra exponencial por un seno.',
       trigonometrica: 'Las identidades trigonométricas no eliminan la exponencial: esta herramienta no encaja.',
       fracciones: NO_ES_COCIENTE,
     },
@@ -213,7 +219,7 @@ export const MAQUINAS = Object.freeze({
         tipo: 'pieza',
         instruccion: 'Primera pasada: señala la parte que será u.',
         tex: () => `I = \\int ${pieza('exp', 'e^{-x}')}\\,${pieza('trig', '\\sin x')}\\,dx`,
-        opciones: { exp: 'u = e⁻ˣ', trig: 'u = sen x' },
+        opciones: { exp: 'u = e⁻ˣ, dv = sen x dx', trig: 'u = sen x, dv = e⁻ˣ dx' },
       },
       {
         tipo: 'pieza',
@@ -221,7 +227,7 @@ export const MAQUINAS = Object.freeze({
         tex: ([primera]) => (primera === 'exp'
           ? `I = -e^{-x}\\cos x - \\int ${pieza('exp', 'e^{-x}')}\\,${pieza('trig', '\\cos x')}\\,dx`
           : `I = -e^{-x}\\sin x + \\int ${pieza('exp', 'e^{-x}')}\\,${pieza('trig', '\\cos x')}\\,dx`),
-        opciones: { exp: 'u = e⁻ˣ', trig: 'u = cos x' },
+        opciones: { exp: 'u = e⁻ˣ, dv = cos x dx', trig: 'u = cos x, dv = e⁻ˣ dx' },
       },
     ],
     revisar: ([primera, segunda]) => (primera === segunda
@@ -233,19 +239,18 @@ export const MAQUINAS = Object.freeze({
       : {
         ok: false,
         tex: 'I = I',
-        mensaje: 'En la segunda pasada cambiaste el tipo de u: la máquina deshizo la primera y volvió a I = I.',
+        mensaje: 'En la segunda pasada cambiaste el tipo de u: la máquina deshizo la primera y volvió a I = I. Elige el mismo tipo de función las dos veces.',
       }),
   },
   potencias: {
-    herramienta: 'trigonometrica',
+    herramientas: ['trigonometrica', 'sustitucion'], // la identidad y u = cos x van juntas: las dos describen el método
     atascos: {
-      sustitucion: 'Así como está no aparece la derivada de ninguna función: primero hay que reescribir sen³x con una identidad.',
       partes: 'Por partes con potencias trigonométricas da integrales cada vez más largas.',
       fracciones: NO_ES_COCIENTE,
     },
     pasos: [{
       tipo: 'pieza',
-      instruccion: 'Señala la función que será u (de la otra potencia guardas un factor para du).',
+      instruccion: 'Señala la potencia cuya función será u. De la otra guardas un factor para du y reescribes el resto con sen²x + cos²x = 1.',
       tex: () => `\\int ${pieza('sen', '\\sin^3 x')}\\,${pieza('cos', '\\cos^2 x')}\\,dx`,
       opciones: { sen: 'u = sen x', cos: 'u = cos x' },
     }],
@@ -258,22 +263,25 @@ export const MAQUINAS = Object.freeze({
       sen: {
         ok: false,
         tex: '\\int u^3\\sqrt{1-u^2}\\,du',
-        mensaje: 'Con u = sen x hace falta un cos x de sobra, pero cos²x es potencia par: quedó una raíz y la integral se complicó.',
+        mensaje: 'Con u = sen x hace falta un cos x de sobra, pero cos²x es potencia par: quedó una raíz y la integral se complicó. La que da el factor para du es la potencia impar.',
       },
     }),
   },
   compuerta: {
-    herramienta: 'trigonometrica',
+    herramientas: ['trigonometrica'],
     atascos: {
-      sustitucion: 'Con u = 9 − x² hace falta un x para du y no lo hay.',
-      partes: 'Con u = √(9 − x²) y dv = dx queda ∫ x²/√(9 − x²) dx: se complicó.',
+      partes: 'Por partes queda ∫ x²/√(9 − x²) dx: la raíz sigue ahí y se complicó. Hace falta un cambio que la elimine.',
       fracciones: NO_ES_COCIENTE,
+    },
+    desvios: {
+      sustitucion: 'x = 3 sen θ es el cambio correcto. En el tablero, los cambios con θ son la herramienta Trigonométrica.',
     },
     pasos: [{
       tipo: 'carta',
       instruccion: 'Elige el cambio de variable para la raíz.',
       tex: () => 'A = \\int_0^3 \\sqrt{9-x^2}\\,dx',
       opciones: { sen: 'x = 3 sen θ', tan: 'x = 3 tan θ', sec: 'x = 3 sec θ' },
+      formulas: { sen: 'x = 3\\sin\\theta', tan: 'x = 3\\tan\\theta', sec: 'x = 3\\sec\\theta' },
     }],
     revisar: segunEleccion({
       sen: {
@@ -284,17 +292,17 @@ export const MAQUINAS = Object.freeze({
       tan: {
         ok: false,
         tex: '\\int \\sqrt{9-9\\tan^2\\theta}\\;3\\sec^2\\theta\\,d\\theta',
-        mensaje: 'Con x = 3 tan θ queda √(9 − 9 tan²θ): la raíz no desaparece.',
+        mensaje: 'Con x = 3 tan θ queda √(9 − 9 tan²θ): la raíz no desaparece. Busca la identidad que simplifica 1 − (…)².',
       },
       sec: {
         ok: false,
         tex: '\\int \\sqrt{9-9\\sec^2\\theta}\\;3\\sec\\theta\\tan\\theta\\,d\\theta',
-        mensaje: 'Con x = 3 sec θ queda √(−9 tan²θ): ¡la raíz de un número negativo!',
+        mensaje: 'Con x = 3 sec θ queda √(−9 tan²θ): ¡la raíz de un número negativo! Busca la identidad que simplifica 1 − (…)².',
       },
     }),
   },
   fracciones: {
-    herramienta: 'fracciones',
+    herramientas: ['fracciones'],
     atascos: {
       sustitucion: 'El numerador 5x + 7 no es múltiplo de la derivada del denominador (2x + 3): la sustitución no encaja.',
       partes: 'Por partes, un cociente así se complica cada vez más.',
@@ -331,21 +339,25 @@ function pasoCompleto(paso, eleccion) {
   return typeof eleccion === 'string' && Object.hasOwn(paso.opciones, eleccion);
 }
 
+const mensajeDe = (mensajes, herramienta) => (mensajes && Object.hasOwn(mensajes, herramienta) ? mensajes[herramienta] : null);
+
 /**
  * Revisa lo que el jugador armó en la máquina. Tolera valores dañados de una partida guardada (los trata como incompletos).
+ * Nada se juzga hasta que el reto está completo: así una herramienta equivocada no se cobra sin haber señalado las partes.
  * @param {{herramienta?: string, elecciones?: Array}|null} valor
- * @returns {{estado: 'incompleta'|'herramienta'|'eleccion'|'correcta', mensaje?: string, tex?: string, nota?: string}}
+ * @returns {{estado: 'incompleta'|'herramienta'|'eleccion'|'desvio'|'correcta', mensaje?: string, tex?: string, nota?: string}}
  */
 export function revisarMaquina(maquina, valor) {
   const herramienta = typeof valor?.herramienta === 'string' ? valor.herramienta : null;
   const elecciones = Array.isArray(valor?.elecciones) ? valor.elecciones : [];
   if (!herramienta) return { estado: 'incompleta', mensaje: 'Elige una herramienta del tablero antes de encender la máquina.' };
-  if (herramienta !== maquina.herramienta) {
-    const atasco = Object.hasOwn(maquina.atascos, herramienta) ? maquina.atascos[herramienta] : 'Esa herramienta no encaja en esta integral.';
-    return { estado: 'herramienta', mensaje: atasco };
-  }
   const pendiente = maquina.pasos.find((paso, i) => !pasoCompleto(paso, elecciones[i]));
   if (pendiente) return { estado: 'incompleta', mensaje: PENDIENTE[pendiente.tipo] };
+  const desvio = mensajeDe(maquina.desvios, herramienta);
+  if (!desvio && !maquina.herramientas.includes(herramienta)) {
+    return { estado: 'herramienta', mensaje: mensajeDe(maquina.atascos, herramienta) ?? 'Esa herramienta no encaja en esta integral.' };
+  }
   const { ok, ...resto } = maquina.revisar(elecciones);
-  return { estado: ok ? 'correcta' : 'eleccion', ...resto };
+  if (!ok) return { estado: 'eleccion', ...resto };
+  return desvio ? { estado: 'desvio', mensaje: desvio } : { estado: 'correcta', ...resto };
 }

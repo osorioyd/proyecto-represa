@@ -122,7 +122,7 @@ function montarNivel(zona, { id, config, escena, alEditar }) {
     if (reserva) relleno.style.width = `${(100 * config.reserva(h)) / config.reserva(max)}%`;
     lectura.replaceChildren(
       el('p', {}, 'El agua llega de ', tex(`x = -${numeroTex(a, 2)}`), ' a ', tex(`x = ${numeroTex(a, 2)}`), '.'),
-      escena.integral ? tex(escena.integral(h, a), { bloque: true }) : null,
+      ...(escena.integral ? [tex(escena.integral(h, a), { bloque: true })] : []),
     );
   }
 

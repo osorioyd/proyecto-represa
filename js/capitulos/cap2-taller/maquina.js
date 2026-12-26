@@ -22,11 +22,13 @@ export function retoMaquina({ id, maquina, enunciado, pista, solucion }) {
   };
 }
 
-/** Traduce la revisión de la máquina al contrato de crearPregunta: lo incompleto no se cobra; un atasco sí. */
+const ESTADOS_SIN_COBRO = ['incompleta', 'desvio'];
+
+/** Traduce la revisión de la máquina al contrato de crearPregunta: lo incompleto y los desvíos no se cobran; un atasco sí. */
 function verificarMaquina(maquina, valor) {
   const revision = revisarMaquina(maquina, valor);
   if (revision.estado === 'correcta') return { ok: true, ...revision };
-  if (revision.estado === 'incompleta') return { ok: false, noCobrar: true, mensaje: revision.mensaje };
+  if (ESTADOS_SIN_COBRO.includes(revision.estado)) return { ok: false, noCobrar: true, mensaje: revision.mensaje };
   return { ok: false, ...revision, mensaje: `La máquina se atascó: ${revision.mensaje}` };
 }
 
@@ -101,9 +103,9 @@ function montarMaquina(zona, maquina, alEditar) {
 
   function cartas(paso, i) {
     return el('div', { class: 'maquina-cartas' }, Object.entries(paso.opciones).map(([id, texto]) => el('button', {
-      type: 'button', class: 'carta', 'data-opcion': id, 'aria-pressed': String(elecciones[i] === id), disabled: bloqueada,
+      type: 'button', class: 'carta', 'data-opcion': id, 'aria-pressed': String(elecciones[i] === id), 'aria-label': texto, disabled: bloqueada,
       onclick: () => elegir(paso, i, id),
-    }, texto)));
+    }, tex(paso.formulas[id]))));
   }
 
   function resumen(paso, i) {

@@ -283,9 +283,9 @@ const RESULTADOS_ANCLAJE = Object.freeze({
 
 /** La integral de los pernos pasa por la máquina del capítulo 2; sus límites quedan en blanco para los engranajes. */
 export const MAQUINA_ANCLAJE = Object.freeze({
-  herramienta: 'partes',
+  herramientas: ['partes'],
   atascos: {
-    sustitucion: 'Con u = ln x, x = eᵘ y dx = eᵘ du: queda ∫ u·e²ᵘ du, otro producto que sigue pidiendo por partes.',
+    sustitucion: 'Una sustitución no separa este producto: incluso con u = ln x queda ∫ u·e²ᵘ du, que sigue pidiendo por partes.',
     trigonometrica: NO_ES_TRIGONOMETRICA,
     fracciones: NO_ES_COCIENTE,
   },
@@ -293,7 +293,7 @@ export const MAQUINA_ANCLAJE = Object.freeze({
     tipo: 'pieza',
     instruccion: 'Señala la parte que será u; el resto será dv.',
     tex: () => `\\int_1^e ${pieza('alg', 'x')}\\,${pieza('log', '\\ln x')}\\,dx`,
-    opciones: { alg: 'u = x', log: 'u = ln x' },
+    opciones: { alg: 'u = x, dv = ln x dx', log: 'u = ln x, dv = x dx' },
   }],
   revisar: ([eleccion]) => RESULTADOS_ANCLAJE[eleccion],
 });
