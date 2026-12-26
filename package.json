@@ -1,6 +1,6 @@
 {
   "name": "proyecto-represa",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "private": true,
   "description": "Juego educativo de Cálculo Integral (ACA, CUN): Proyecto Represa, Ingenieros del Río.",
   "type": "module",

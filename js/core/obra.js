@@ -136,6 +136,18 @@ export function porcentajeObra(etapa, fraccion = 1) {
   return Math.max(0, (fasesCompletas * 100) / ETAPA_FINAL);
 }
 
+/**
+ * Avance real de la partida, con las misiones de la fase a medias.
+ * @param {(idCapitulo: string) => number} fraccionDe  parte (0 a 1) de las misiones resueltas de un capítulo empezado
+ * @returns {{ etapa: number, fraccion: number }}  listo para `estadoObra` y `porcentajeObra`
+ */
+export function avanceDeObra(capitulosCompletados, fraccionDe) {
+  const etapa = etapaDeAvance(capitulosCompletados);
+  const siguiente = ETAPAS[etapa + 1];
+  const fraccion = siguiente ? acotarFraccion(fraccionDe(siguiente.capitulo)) : 0;
+  return fraccion > 0 ? { etapa: siguiente.n, fraccion } : { etapa, fraccion: 1 };
+}
+
 /** Etapa alcanzada: fases completadas en orden desde la 1, sin saltos. */
 export function etapaDeAvance(capitulosCompletados = {}) {
   let n = 0;

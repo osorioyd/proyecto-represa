@@ -254,6 +254,17 @@ export function crearEstado(almacen, { clave: claveInicial = CLAVE_PARTIDA, rank
       };
     },
 
+    /** Parte (0 a 1) de las misiones resueltas en una fase a medias; 0 si no está empezada o ya terminó. */
+    avanceDeFase: (id) => datos.enCurso[id]?.avance ?? 0,
+
+    /** Anota ese avance. Nunca baja: al retomar la fase, sus misiones resueltas se repasan desde la primera. */
+    anotarAvance(id, fraccion) {
+      const enCurso = datos.enCurso[id];
+      if (!enCurso || fraccion <= (enCurso.avance ?? 0)) return;
+      enCurso.avance = fraccion;
+      guardar();
+    },
+
     reiniciar() {
       datos = inicial(datos.perfil); // las insignias son del jugador, no de la partida
       guardar();

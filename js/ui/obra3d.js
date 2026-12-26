@@ -5,70 +5,23 @@
 //   const obra = crearObra3D(contenedor, { etapa: 3, modo: 'visor' });   // 'visor' = girable con el mouse
 //   obra.ponerEtapa(4, { animar: true });                                // las piezas nuevas emergen
 //   obra.ponerAvance(2, 0.5, { animar: true });                          // fase 2 con la mitad de sus misiones
+//   obra.restablecerCamara();                                            // vuelve a la vista inicial
 //   obra.destruir();                                                     // libera WebGL al cambiar de pantalla
 
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { estadoObra, ETAPA_FINAL } from '../core/obra.js';
+import { altura, CAMPAMENTO, LOTE } from '../core/terreno.js';
 import { EVENTO_TEMA, TEMA, temaActual } from './tema.js';
+import { COLORES, geometriaTejado, liberar, malla, mat, texturaGrano } from './escena3d/comun.js';
+import { crearCamaraVisor } from './escena3d/camaraVisor.js';
+import { crearContenedores, crearGrua, crearMateriales, crearTaller } from './escena3d/campamento.js';
+import { crearDron } from './escena3d/dron.js';
+import { crearIglesia } from './escena3d/iglesia.js';
 
-const COLORES = {
-  pasto: new THREE.Color('#6f9450'),
-  ladera: new THREE.Color('#93a86a'),
-  roca: new THREE.Color('#a39b84'),
-  cauce: new THREE.Color('#6b6a55'),
-  agua: '#2f7fa8',
-  concreto: '#b9bcb4',
-  concretoOscuro: '#8f938b',
-  marca: '#e0a526',
-  acero: '#3d4b55',
-  techo: '#2f6f8f',
-  ventana: '#ffd27a',
-};
 const CIELO_DIA = new THREE.Color('#cfe3ec');
 const CIELO_DIA_OSCURO = new THREE.Color('#16303c');
 const CIELO_TARDE = new THREE.Color('#f4d3b4');
 const CIELO_TARDE_OSCURO = new THREE.Color('#3a2a3e');
-
-// ---------- Terreno ----------
-const suave = (a, b, v) => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
-/** Relieve natural: valle en V suave a lo largo del río (eje x) con cauce en z ≈ 0. */
-function alturaNatural(x, z) {
-  const az = Math.abs(z);
-  let h = 26 * suave(5, 36, az) + 14 * suave(70, 150, az); // valle + cordillera al fondo
-  h += 2.2 * Math.sin(0.09 * x + 0.4) * suave(8, 30, az);
-  h += 1.3 * Math.sin(0.21 * z + 0.13 * x) * suave(6, 20, az);
-  if (az < 4.5) h -= 2 * (1 - (az / 4.5) ** 2);
-  return h;
-}
-
-/**
- * Explanaciones: terrazas planas donde se asienta el pueblo, para que calles, plaza y casas queden a nivel.
- * Fuera del rectángulo el terreno vuelve a su relieve natural a lo largo de `borde` metros de talud.
- */
-const EXPLANACIONES = [
-  // Terraza principal junto al río: calle del río, plaza, calle alta, iglesia y la línea eléctrica.
-  { x0: 27, x1: 80, z0: 6.5, z1: 33, nivel: 1.6, borde: { oeste: 3, este: 4, sur: 2.5, norte: 10 } },
-  // Barrio al otro lado del puente.
-  { x0: 32, x1: 76, z0: -16, z1: -6.5, nivel: 1.3, borde: { oeste: 4, este: 4, sur: 5, norte: 2.5 } },
-];
-
-/** 1 dentro de [desde, hasta]; baja suavemente a 0 en `antes` metros por debajo y `despues` metros por encima. */
-const pesoEnTramo = (v, desde, hasta, antes, despues) => suave(desde - antes, desde, v) * (1 - suave(hasta, hasta + despues, v));
-
-/** Altura del terreno: el relieve natural con el pueblo explanado. */
-export function altura(x, z) {
-  let h = alturaNatural(x, z);
-  for (const { x0, x1, z0, z1, nivel, borde } of EXPLANACIONES) {
-    const peso = pesoEnTramo(x, x0, x1, borde.oeste, borde.este) * pesoEnTramo(z, z0, z1, borde.sur, borde.norte);
-    if (peso > 0) h += (nivel - h) * peso;
-  }
-  return h;
-}
 
 function aleatorio(semilla) {
   let s = semilla >>> 0;
@@ -81,19 +34,13 @@ function aleatorio(semilla) {
   };
 }
 
-const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra });
+const GRANO_M = 9; // metros que cubre cada repetición de la textura del suelo
 
-function malla(geo, material, { sombra = true } = {}) {
-  const m = new THREE.Mesh(geo, material);
-  m.castShadow = sombra;
-  m.receiveShadow = true;
-  return m;
-}
-
-function crearTerreno() {
+function crearTerreno(rand) {
   const geo = new THREE.PlaneGeometry(440, 340, 200, 150);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
   const colores = [];
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i += 1) {
@@ -101,6 +48,7 @@ function crearTerreno() {
     const z = pos.getZ(i);
     const h = altura(x, z);
     pos.setY(i, h);
+    uv.setXY(i, x / GRANO_M, (z + Math.sign(z) * h) / GRANO_M); // sigue la ladera: así el grano no se estira
     if (h < -0.6) c.copy(COLORES.cauce);
     else if (h < 14) c.copy(COLORES.pasto).lerp(COLORES.ladera, h / 14);
     else c.copy(COLORES.ladera).lerp(COLORES.roca, Math.min(1, (h - 14) / 12));
@@ -108,7 +56,7 @@ function crearTerreno() {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colores, 3));
   geo.computeVertexNormals();
-  return malla(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }), { sombra: false });
+  return malla(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, map: texturaGrano(rand, 1, 1) }), { sombra: false });
 }
 
 function crearArboles(rand) {
@@ -119,6 +67,7 @@ function crearArboles(rand) {
     const h = altura(x, z);
     if (Math.abs(x) < 30 && Math.abs(z) < 40) continue; // zona de la represa y casa de máquinas
     if (x > 26 && x < 80 && z > -18 && z < 34) continue; // pueblo
+    if (x > CAMPAMENTO.x0 && x < CAMPAMENTO.x1 + 4 && z > CAMPAMENTO.z0 - 4 && z < 0) continue; // campamento
     if (x < 0 && h < 17) continue; // lo que inunda el embalse
     posiciones.push([x, h, z, 0.7 + rand() * 0.6]);
   }
@@ -155,7 +104,6 @@ const CALLES = [
 ];
 const PUENTE = { x: 48, desdeZ: -8, hastaZ: 8, ancho: 3.4 };
 const PLAZA = { x: 50, z: 14.75, ancho: 12, fondo: 6.5 };
-const IGLESIA = { x: 50, z: 26.5, ancho: 7, fondo: 11, alto: 7 };
 
 /** Hileras de casas: z de la hilera, tramos [x inicial, x final] y hacia dónde mira la fachada. */
 const HILERAS = [
@@ -211,15 +159,6 @@ function crearFranja([x0, z0], [x1, z1], ancho, material) {
   geo.rotateY(-Math.atan2(z1 - z0, x1 - x0));
   geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
   return malla(pegarAlTerreno(geo), material, { sombra: false });
-}
-
-/** Techo a dos aguas: prisma triangular con la cumbrera a lo largo del eje x. */
-function geometriaTejado(frente, fondo, alto) {
-  const perfil = new THREE.Shape([new THREE.Vector2(-fondo / 2, 0), new THREE.Vector2(fondo / 2, 0), new THREE.Vector2(0, alto)]);
-  const geo = new THREE.ExtrudeGeometry(perfil, { depth: frente, bevelEnabled: false });
-  geo.translate(0, 0, -frente / 2);
-  geo.rotateY(Math.PI / 2);
-  return geo;
 }
 
 const VENTANA = { lado: 0.9, marco: 0.14, separacion: 1.35 };
@@ -284,29 +223,6 @@ function crearCasa(x, z, mira, rand, materiales) {
   const ventanas = abrirFachada(casa, alto, materiales, acento);
   casa.updateMatrix();
   return { casa, ventanas: ventanas.map((v) => v.applyMatrix4(casa.matrix)), rotacion: casa.rotation.y };
-}
-
-function crearIglesia(materiales) {
-  const { x, z, ancho, fondo, alto } = IGLESIA;
-  const base = altura(x, z - fondo / 2);
-  const iglesia = new THREE.Group();
-  iglesia.position.set(x, base, z);
-  iglesia.rotation.y = Math.PI; // la fachada mira a la plaza
-  const blanco = mat('#f4f1ea');
-  const nave = malla(new THREE.BoxGeometry(ancho, alto + CIMIENTO * 2, fondo), blanco);
-  nave.position.y = (alto - CIMIENTO * 2) / 2;
-  const tejado = malla(geometriaTejado(fondo + 0.6, ancho + 0.8, 2.6), mat(COLORES_PUEBLO.teja[0]));
-  tejado.rotation.y = Math.PI / 2;
-  tejado.position.y = alto;
-  const torre = malla(new THREE.BoxGeometry(2.6, alto + 7 + CIMIENTO, 2.6), blanco);
-  torre.position.set(ancho / 2 - 1.3, (alto + 7 - CIMIENTO) / 2, fondo / 2 - 1.3);
-  const cupula = malla(new THREE.ConeGeometry(2.1, 3, 4), mat(COLORES_PUEBLO.teja[2]));
-  cupula.rotation.y = Math.PI / 4;
-  cupula.position.set(ancho / 2 - 1.3, alto + 7 + 1.5, fondo / 2 - 1.3);
-  const portal = malla(new THREE.BoxGeometry(1.8, 3, 0.1), materiales.puerta, { sombra: false });
-  portal.position.set(-0.8, 1.5, fondo / 2 + 0.05);
-  iglesia.add(nave, tejado, torre, cupula, portal);
-  return iglesia;
 }
 
 function crearPlaza() {
@@ -397,7 +313,9 @@ function crearPueblo(rand) {
   const materialLuz = new THREE.MeshStandardMaterial(COLORES_PUEBLO.luz);
 
   CALLES.forEach(([desde, hasta]) => pueblo.add(crearFranja(desde, hasta, ANCHO_CALLE, materialCalle)));
-  pueblo.add(crearPlaza(), crearIglesia(materiales), crearPuente(), crearFaroles(ventanas));
+  const { iglesia, luces } = crearIglesia({ teja: COLORES_PUEBLO.teja[0] }, materialLuz);
+  ventanas.add(...luces);
+  pueblo.add(crearPlaza(), iglesia, crearPuente(), crearFaroles(ventanas));
 
   for (const { z, tramos, mira } of HILERAS) {
     for (const [desde, hasta] of tramos) {
@@ -427,10 +345,11 @@ function crearEstacas() {
   const borde = (x0, z0, x1, z1, n) => {
     for (let i = 0; i < n; i += 1) puntos.push([x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n]);
   };
-  borde(-14, -26, 14, -26, 7);
-  borde(14, -26, 14, 26, 12);
-  borde(14, 26, -14, 26, 7);
-  borde(-14, 26, -14, -26, 12);
+  const { x: ex, z: ez } = LOTE;
+  borde(-ex, -ez, ex, -ez, 7);
+  borde(ex, -ez, ex, ez, 12);
+  borde(ex, ez, -ex, ez, 7);
+  borde(-ex, ez, -ex, -ez, 12);
   for (const [x, z] of puntos) {
     const y = altura(x, z);
     const e = malla(geo, amarillo);
@@ -470,143 +389,12 @@ function crearLindero() {
   return g;
 }
 
-const ESCALA_DRON = 3; // a la distancia del visor, un dron a escala real sería un punto
-const VELOCIDAD_HELICES = 18; // radianes por segundo
-
-/** Dron de topografía: cuerpo amarillo de obra, cuatro brazos con hélices que giran, patas y cámara. */
-function crearDron() {
-  const g = new THREE.Group();
-  const modelo = new THREE.Group();
-  modelo.scale.setScalar(ESCALA_DRON);
-  g.add(modelo);
-  const oscuro = mat('#28333b');
-  const cuerpo = malla(new THREE.BoxGeometry(1.4, 0.45, 1.4), mat(COLORES.marca));
-  const tapa = malla(new THREE.BoxGeometry(0.9, 0.2, 0.9), oscuro);
-  tapa.position.y = 0.32;
-  modelo.add(cuerpo, tapa);
-  const helices = [];
-  for (const [dx, dz] of [[1.2, 1.2], [-1.2, 1.2], [1.2, -1.2], [-1.2, -1.2]]) {
-    const brazo = malla(new THREE.BoxGeometry(Math.hypot(dx, dz), 0.14, 0.18), oscuro);
-    brazo.position.set(dx / 2, 0.1, dz / 2);
-    brazo.rotation.y = -Math.atan2(dz, dx);
-    const motor = malla(new THREE.CylinderGeometry(0.18, 0.18, 0.3, 10), oscuro);
-    motor.position.set(dx, 0.2, dz);
-    const helice = malla(new THREE.BoxGeometry(1.5, 0.04, 0.16), mat('#eef3f5'), { sombra: false });
-    helice.position.set(dx, 0.38, dz);
-    helices.push(helice);
-    modelo.add(brazo, motor, helice);
-  }
-  for (const dx of [-0.5, 0.5]) {
-    const pata = malla(new THREE.BoxGeometry(0.08, 0.08, 1.4), oscuro);
-    pata.position.set(dx, -0.45, 0);
-    modelo.add(pata);
-  }
-  const camara = malla(new THREE.SphereGeometry(0.22, 10, 8), oscuro);
-  camara.position.set(0, -0.32, 0.45);
-  const luz = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshStandardMaterial({ color: '#ff5a3c', emissive: '#ff5a3c' }));
-  luz.position.set(0, 0.1, -0.72);
-  modelo.add(camara, luz);
-  g.userData.animar = (t) => {
-    g.position.set(Math.cos(t * 0.5) * 16, 22 + Math.sin(t * 1.3) * 0.8, Math.sin(t * 0.5) * 20);
-    g.rotation.y = -t * 0.5;
-    helices.forEach((h, i) => { h.rotation.y = t * VELOCIDAD_HELICES * (i % 2 ? 1 : -1); });
-  };
-  return g;
-}
-
-function crearContenedores() {
-  const g = new THREE.Group();
-  const contenedores = [[17, -14, 0.1, '#c4562c'], [17, -19, 0.1, '#2f6f8f'], [24, -16, 1.4, COLORES.marca]];
-  for (const [x, z, rot, color] of contenedores) {
-    const c = malla(new THREE.BoxGeometry(6, 2.6, 2.4), mat(color));
-    c.position.set(x, altura(x, z) + 1.3, z);
-    c.rotation.y = rot;
-    g.add(c);
-  }
-  return g;
-}
-
-/** Pilas de arena y grava para el concreto del campamento. */
-function crearMateriales() {
-  const g = new THREE.Group();
-  for (const [x, z, color] of [[25, -10, '#8a7a62'], [28, -13, '#a4a49c'], [21, -8, '#8a7a62']]) {
-    const pila = malla(new THREE.ConeGeometry(2.2, 2, 7), mat(color));
-    pila.position.set(x, altura(x, z) + 1, z);
-    g.add(pila);
-  }
-  return g;
-}
-
-/** Galpón del taller de herramientas: muros claros y techo metálico a dos aguas. */
-function crearTaller() {
-  const g = new THREE.Group();
-  const x = 27;
-  const z = -24;
-  const base = altura(x, z);
-  const cuerpo = malla(new THREE.BoxGeometry(9, 4, 6), mat('#ded8c9'));
-  cuerpo.position.set(x, base + 2, z);
-  const techo = malla(new THREE.CylinderGeometry(0.01, 4.6, 2.2, 4, 1), mat('#6b7f8c'));
-  techo.scale.set(1.45, 1, 1);
-  techo.rotation.y = Math.PI / 4;
-  techo.position.set(x, base + 5.1, z);
-  const porton = malla(new THREE.BoxGeometry(3, 2.8, 0.2), mat(COLORES.concretoOscuro));
-  porton.position.set(x, base + 1.4, z + 3.05);
-  g.add(cuerpo, techo, porton);
-  g.rotation.y = 0.1;
-  return g;
-}
-
-const GRUA = { x: 9, z: -11, alto: 32, radioGancho: 18, cableMaximo: 16, altoCarga: 1.2, holgura: 2 };
-
-function crearGrua() {
-  const { x, z, alto, radioGancho, cableMaximo, altoCarga, holgura } = GRUA;
-  const g = new THREE.Group();
-  const base = altura(x, z);
-  const amarillo = mat(COLORES.marca);
-  const torre = malla(new THREE.BoxGeometry(1.3, alto, 1.3), amarillo);
-  torre.position.set(x, base + alto / 2, z);
-  const giro = new THREE.Group();
-  giro.position.set(x, base + alto, z);
-  const pluma = malla(new THREE.BoxGeometry(28, 0.9, 0.9), amarillo);
-  pluma.position.x = 9;
-  const contra = malla(new THREE.BoxGeometry(2.2, 1.6, 1.6), mat(COLORES.concretoOscuro));
-  contra.position.x = -4.6;
-  const cabina = malla(new THREE.BoxGeometry(1.6, 1.4, 1.6), mat('#e8e2d4'));
-  cabina.position.set(0.6, -1.2, 0);
-  const cable = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(radioGancho, 0, 0), new THREE.Vector3(radioGancho, -cableMaximo, 0)]),
-    new THREE.LineBasicMaterial({ color: '#28333b' }),
-  );
-  const carga = malla(new THREE.BoxGeometry(2, altoCarga, 2), mat(COLORES.concreto));
-  giro.add(pluma, contra, cabina, cable, carga);
-  g.add(torre, giro);
-
-  /** Largo del cable: el gancho sube la carga cuando la pluma pasa sobre terreno alto, para que nunca toque la loma. */
-  function largoDelCable(angulo) {
-    const xCarga = x + radioGancho * Math.cos(angulo);
-    const zCarga = z - radioGancho * Math.sin(angulo);
-    const libre = alto + base - altura(xCarga, zCarga) - altoCarga - holgura;
-    return Math.max(1, Math.min(cableMaximo, libre));
-  }
-
-  g.userData.animar = (t) => {
-    const angulo = Math.sin(t * 0.25) * 1.1 + 0.4;
-    giro.rotation.y = angulo;
-    const largo = largoDelCable(angulo);
-    cable.geometry.attributes.position.setY(1, -largo);
-    cable.geometry.attributes.position.needsUpdate = true;
-    carga.position.set(radioGancho, -largo - altoCarga / 2, 0);
-  };
-  g.userData.animar(0);
-  return g;
-}
-
 /** Excavadora junto al eje del muro y montículos de la tierra removida. */
 const ESCALA_MAQUINARIA = 1.6; // la maquinaria se exagera un poco para que se lea a la distancia del visor
 
 function crearExcavacion() {
   const g = new THREE.Group();
-  const [x, z] = [7, -9];
+  const [x, z] = [4.6, -7.6];
   const base = altura(x, z);
   const amarillo = mat(COLORES.marca);
   const oruga = mat('#2e3438');
@@ -687,18 +475,21 @@ function crearArmadura() {
   return g;
 }
 
+const LOSA = { ancho: 16, alto: 1.6, largo: 34, cota: -0.4 }; // su cara superior queda medio metro sobre el agua del río
+const MURO = { ancho: 6, largo: 76, base: -2.5 };
+
 /** Losa de cimentación vaciada en el cauce. */
 function crearCimientos() {
   const g = new THREE.Group();
-  const losa = malla(new THREE.BoxGeometry(16, 1.6, 34), mat(COLORES.concretoOscuro));
-  losa.position.set(0, -1.2, 0); // su cara superior queda medio metro sobre el agua del río
+  const losa = malla(new THREE.BoxGeometry(LOSA.ancho, LOSA.alto, LOSA.largo), mat(COLORES.concretoOscuro));
+  losa.position.y = LOSA.cota - LOSA.alto / 2;
   g.add(losa);
   return g;
 }
 
 function crearMuro() {
   const g = new THREE.Group();
-  const cuerpo = malla(new THREE.BoxGeometry(6, 1, 76), mat(COLORES.concreto));
+  const cuerpo = malla(new THREE.BoxGeometry(MURO.ancho, 1, MURO.largo), mat(COLORES.concreto));
   g.add(cuerpo);
   g.userData.cuerpo = cuerpo;
   return g;
@@ -993,10 +784,11 @@ const PROFUNDIDAD_EMERGER = 30; // metros bajo su posición final
 const DURACION_EMERGER_S = 1.6;
 const ESCALONADO_EMERGER_S = 0.35; // retardo entre una pieza y la siguiente
 
-const HOLGURA_CAMARA = 6; // metros mínimos entre el terreno y la cámara (y su línea de vista)
-const MUESTRAS_LINEA_DE_VISTA = [0, 0.15, 0.3, 0.45, 0.6, 0.75]; // fracciones del camino de la cámara al punto de mira
-
 /** Vista aérea desde aguas abajo, relativa al punto de mira: se ven el pueblo, la casa de máquinas, el muro y el embalse. */
+const PANTALLA_ANGOSTA = '(max-width: 760px)';
+const SOMBRA_PX = { celular: 1024, escritorio: 2048 };
+const CENTRO_SOMBRAS = new THREE.Vector3(16, 0, 3); // entre la represa y el pueblo
+
 const DIRECCION_VISOR = new THREE.Vector3(84, 86, 66);
 
 export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor', acercar = false } = {}) {
@@ -1007,6 +799,7 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const pantallaAngosta = window.matchMedia?.(PANTALLA_ANGOSTA).matches ?? false;
   renderer.domElement.classList.add('lienzo-3d');
   contenedor.append(renderer.domElement);
 
@@ -1020,14 +813,17 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
 
   const hemi = new THREE.HemisphereLight('#dbeef7', '#4f6b3a', 1.1);
   const sol = new THREE.DirectionalLight('#fff3df', 2.2);
-  sol.position.set(60, 80, 40);
+  sol.target.position.copy(CENTRO_SOMBRAS);
   sol.castShadow = true;
-  sol.shadow.mapSize.set(1024, 1024);
+  sol.shadow.mapSize.setScalar(pantallaAngosta ? SOMBRA_PX.celular : SOMBRA_PX.escritorio);
+  sol.shadow.bias = -0.0004;
+  sol.shadow.normalBias = 0.35; // sin esto, las paredes con luz rasante se llenan de rayas
   Object.assign(sol.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 10, far: 260 });
-  escena.add(hemi, sol);
+  escena.add(hemi, sol, sol.target);
 
   const rand = aleatorio(20261215);
-  escena.add(crearTerreno(), crearArboles(rand));
+  const randTexturas = aleatorio(20261226); // aparte: así el bosque y las casas quedan como siempre
+  escena.add(crearTerreno(randTexturas), crearArboles(rand));
   const { pueblo, ventanas } = crearPueblo(rand);
   escena.add(pueblo, ventanas);
 
@@ -1043,12 +839,27 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
   embalse.receiveShadow = true;
   escena.add(embalse);
 
+  /** Altura de lo que haya en el punto: el terreno, la losa o el muro. Así la grúa apoya la carga donde toca. */
+  function sueloDeObra(x, z) {
+    const cotas = [altura(x, z)];
+    if (piezas.cimientos.visible && Math.abs(x) <= LOSA.ancho / 2 && Math.abs(z) <= LOSA.largo / 2) cotas.push(LOSA.cota);
+    if (piezas.muro.visible && Math.abs(x) <= MURO.ancho / 2) cotas.push(MURO.base + actual.muro);
+    return Math.max(...cotas);
+  }
+
+  // Estado animable.
+  const actual = { muro: 0, agua: -1, tarde: 0 };
+  const meta = { muro: 0, agua: -1, tarde: 0 };
+  const emergiendo = []; // { obj, inicio }
+  let etapaActual = -1;
+  let reloj = 0;
+
   const piezas = {
     estacas: crearEstacas(),
     lindero: crearLindero(),
     dron: crearDron(),
-    materiales: crearMateriales(),
-    grua: crearGrua(),
+    materiales: crearMateriales(randTexturas),
+    grua: crearGrua(sueloDeObra),
     contenedores: crearContenedores(),
     taller: crearTaller(),
     excavacion: crearExcavacion(),
@@ -1073,13 +884,6 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     obj.userData.base = obj.position.y;
   }
 
-  // Estado animable.
-  const actual = { muro: 0, agua: -1, tarde: 0 };
-  const meta = { muro: 0, agua: -1, tarde: 0 };
-  const emergiendo = []; // { obj, inicio }
-  let etapaActual = -1;
-  let reloj = 0;
-
   function aplicarAmbiente() {
     const oscuro = temaOscuro();
     const cielo = (oscuro ? CIELO_DIA_OSCURO : CIELO_DIA).clone().lerp(oscuro ? CIELO_TARDE_OSCURO : CIELO_TARDE, actual.tarde);
@@ -1088,14 +892,14 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     hemi.intensity = (oscuro ? 0.7 : 1.1) - 0.35 * actual.tarde;
     sol.intensity = (oscuro ? 1.3 : 2.2) - 0.5 * actual.tarde;
     sol.color.set('#fff3df').lerp(new THREE.Color('#ffc08a'), actual.tarde);
-    sol.position.set(60, 80 - 30 * actual.tarde, 40);
+    sol.position.set(60, 80 - 30 * actual.tarde, 40).add(CENTRO_SOMBRAS);
   }
 
   function aplicarMuro() {
     const h = actual.muro;
     const muro = piezas.muro;
     muro.userData.cuerpo.scale.y = Math.max(0.001, h);
-    muro.userData.cuerpo.position.y = -2.5 + h / 2;
+    muro.userData.cuerpo.position.y = MURO.base + h / 2;
     embalse.visible = actual.agua > -0.5;
     embalse.position.y = actual.agua;
   }
@@ -1106,6 +910,7 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     const obra = estadoObra(destino, fraccion);
     const visibles = new Set(obra.partes);
     const animarDeVerdad = animar && !reducirMovimiento;
+    for (const obj of Object.values(piezas)) obj.userData.ajustar?.({ etapa: destino, fraccion, partes: visibles });
     let retardo = 0;
     for (const [nombre, obj] of Object.entries(piezas)) {
       const debe = visibles.has(nombre);
@@ -1130,44 +935,17 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     }
     aplicarMuro();
     aplicarAmbiente();
+    if (!animarDeVerdad) for (const obj of Object.values(piezas)) obj.userData.animar?.(reloj);
     etapaActual = destino;
   }
 
   const ponerEtapa = (n, opciones) => ponerAvance(n, 1, opciones);
 
-  // Cámara y controles.
-  let controles = null;
+  let visor = null;
   if (modo === 'visor') {
     // Vista aérea desde aguas abajo: se ven a la vez el pueblo, la casa de máquinas, el muro y el embalse.
     camara.position.copy(DIRECCION_VISOR).multiplyScalar(acercar ? 0.6 : 0.82).add(objetivo);
-    controles = new OrbitControls(camara, renderer.domElement);
-    controles.target.copy(objetivo);
-    controles.enableDamping = true;
-    controles.enablePan = false;
-    controles.minDistance = 55;
-    controles.maxDistance = 240;
-    controles.maxPolarAngle = 1.12;
-    controles.autoRotate = !reducirMovimiento;
-    controles.autoRotateSpeed = 0.45;
-    controles.update();
-  }
-
-  /**
-   * Evita que la cámara atraviese el terreno: revisa la línea entre la cámara y el punto que mira
-   * y, si alguna loma la tapa, sube la cámara lo justo para despejarla.
-   */
-  function despejarVista() {
-    const desde = camara.position;
-    const hacia = controles.target;
-    let subir = 0;
-    for (const t of MUESTRAS_LINEA_DE_VISTA) {
-      const x = desde.x + (hacia.x - desde.x) * t;
-      const z = desde.z + (hacia.z - desde.z) * t;
-      const y = desde.y + (hacia.y - desde.y) * t;
-      const falta = altura(x, z) + HOLGURA_CAMARA - y;
-      if (falta > 0) subir = Math.max(subir, falta / (1 - t)); // subir la cámara Δ sube ese punto Δ·(1 − t)
-    }
-    if (subir > 0) desde.y += subir;
+    visor = crearCamaraVisor(camara, { lienzo: renderer.domElement, objetivo, girar: !reducirMovimiento });
   }
 
   // Fondo: la cámara oscila alrededor de la vista aérea desde aguas abajo.
@@ -1198,13 +976,14 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
   const alCambiarTema = () => aplicarAmbiente();
   document.addEventListener(EVENTO_TEMA, alCambiarTema);
 
+  const dibujar = () => renderer.render(escena, camara);
   const facilitar = (t) => 1 - (1 - t) ** 3;
   let ultimo = performance.now();
   let rafId = 0;
 
   function cuadro(ahora) {
     rafId = requestAnimationFrame(cuadro);
-    const dt = Math.min(0.05, (ahora - ultimo) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (ahora - ultimo) / 1000)); // el primer cuadro puede traer una hora anterior
     ultimo = ahora;
     if (!visible || document.hidden) return;
     reloj += dt;
@@ -1230,15 +1009,14 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
       aplicarAmbiente();
     }
     for (const obj of Object.values(piezas)) {
-      if (obj.visible && obj.userData.animar && !reducirMovimiento) obj.userData.animar(reloj);
+      if (obj.visible && obj.userData.animar && !reducirMovimiento) obj.userData.animar(reloj, dt);
     }
-    if (controles) {
-      controles.update();
-      despejarVista();
-    } else if (!reducirMovimiento) {
-      camaraFondo(reloj);
+    if (visor) {
+      visor.mostrar(dibujar);
+      return;
     }
-    renderer.render(escena, camara);
+    if (!reducirMovimiento) camaraFondo(reloj);
+    dibujar();
   }
 
   ponerAvance(etapa, fraccion);
@@ -1248,19 +1026,15 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
   return {
     ponerEtapa,
     ponerAvance,
+    restablecerCamara: () => visor?.restablecer(),
     get etapa() { return etapaActual; },
     destruir() {
       cancelAnimationFrame(rafId);
       observadorTamano.disconnect();
       observadorVista.disconnect();
       document.removeEventListener(EVENTO_TEMA, alCambiarTema);
-      controles?.dispose();
-      escena.traverse((o) => {
-        o.geometry?.dispose();
-        const m = o.material;
-        if (Array.isArray(m)) m.forEach((x) => x.dispose());
-        else m?.dispose();
-      });
+      visor?.destruir();
+      liberar(escena);
       renderer.dispose();
       renderer.domElement.remove();
     },

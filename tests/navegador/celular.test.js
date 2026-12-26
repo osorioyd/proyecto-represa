@@ -29,10 +29,10 @@ after(async () => {
 
 const CAPITULO_HECHO = { estrellas: 3, perdidas: 0, reputacion: 500, aciertos: 5, preguntas: 5, decisionOptima: true };
 
-/** Deja guardada una partida con las primeras `hechas` fases terminadas y abre el juego. */
-async function abrirConPartida(pagina, hechas) {
+/** Deja guardada una partida con las primeras `hechas` fases terminadas (y otras a medias) y abre el juego. */
+async function abrirConPartida(pagina, hechas, enCurso = {}) {
   const capitulos = Object.fromEntries(Array.from({ length: hechas }, (_, i) => [`cap${i + 1}`, CAPITULO_HECHO]));
-  const partida = { fondo: 100, reputacion: 1000, bitacora: [], capitulos, enCurso: {}, perfil: { nombre: 'Prueba' } };
+  const partida = { fondo: 100, reputacion: 1000, bitacora: [], capitulos, enCurso, perfil: { nombre: 'Prueba' } };
   await pagina.abrir(url);
   await pagina.evaluar(`localStorage.setItem('represa.v1', ${JSON.stringify(JSON.stringify(partida))})`);
   await pagina.abrir(url);
@@ -87,6 +87,21 @@ test('se resuelve un ejercicio tocando la integral, y todo sigue igual al recarg
   await abrirFase(pagina, 2);
   await pagina.esperar(`document.querySelector('${RETO}.pregunta-resuelta')`);
   assert.equal(await texto(pagina, `${RETO} .intentos`), 'Intentos: 2/3');
+  assert.deepEqual(pagina.errores, []);
+});
+
+test('el mapa muestra la fase a medias: porcentaje, etiqueta y vista previa de cómo quedará', opciones, async () => {
+  const pagina = await navegador.paginaCelular();
+  await abrirConPartida(pagina, 1, { cap2: { inicio: { fondo: 100, reputacion: 0 }, registros: {}, avance: 0.5 } });
+  await irAlMapa(pagina);
+  assert.equal(await texto(pagina, '.progreso-obra strong'), '25 %');
+  assert.equal(await texto(pagina, '.avance .etiqueta-vista'), 'Tu avance actual: fase 2 en obra');
+  await pagina.tocar('.chip-etapa', 'Fase 2');
+  assert.equal(await texto(pagina, '.avance .etiqueta-vista'), 'Vista previa: aún no construido');
+  await pagina.tocar('.chip-etapa', 'Fase 1');
+  assert.equal(await texto(pagina, '.avance .etiqueta-vista'), 'Fase ya construida');
+  await pagina.tocar('.avance .btn-texto', 'Volver a mi avance');
+  assert.equal(await texto(pagina, '.avance .etiqueta-vista'), 'Tu avance actual: fase 2 en obra');
   assert.deepEqual(pagina.errores, []);
 });
 

@@ -8,6 +8,7 @@ import {
   alturaMuro,
   nivelEmbalse,
   etapaDeAvance,
+  avanceDeObra,
   estadoObra,
   piezasReveladas,
   porcentajeObra,
@@ -171,4 +172,14 @@ test('la inauguración se construye en orden: compuertas, vertedero, subestació
     assert.ok(estadoObra(6, 3 / 4).partes.includes(pieza), `${pieza} sigue mientras se termina la obra`);
     assert.ok(!partesVisibles(6).includes(pieza), `${pieza} se desmonta al inaugurar`);
   }
+});
+
+test('el avance de la obra cuenta también las misiones de la fase a medias', () => {
+  const sinEmpezar = () => 0;
+  assert.deepEqual(avanceDeObra({}, sinEmpezar), { etapa: 0, fraccion: 1 });
+  assert.deepEqual(avanceDeObra({ cap1: {} }, sinEmpezar), { etapa: 1, fraccion: 1 });
+  assert.deepEqual(avanceDeObra({ cap1: {} }, (id) => (id === 'cap2' ? 0.5 : 0)), { etapa: 2, fraccion: 0.5 });
+  assert.deepEqual(avanceDeObra({}, (id) => (id === 'cap3' ? 0.5 : 0)), { etapa: 0, fraccion: 1 }, 'una fase adelantada no se salta las anteriores');
+  const todas = { cap1: {}, cap2: {}, cap3: {}, cap4: {}, cap5: {}, cap6: {} };
+  assert.deepEqual(avanceDeObra(todas, () => 0.5), { etapa: ETAPA_FINAL, fraccion: 1 });
 });

@@ -544,6 +544,7 @@ button.nav-lugar:hover { background: var(--reja); color: var(--tinta); }
   padding: 3px 8px;
   border-radius: 3px;
 }
+.visor-camara { background: var(--superficie); position: absolute; top: 10px; right: 10px; z-index: 1; min-height: 40px; padding: 4px 12px; font-size: 0.85rem; }
 .sin-3d { display: grid; place-items: center; aspect-ratio: auto; min-height: 120px; }
 .aviso-3d { color: var(--tinta-suave); padding: 16px; text-align: center; display: grid; gap: 10px; justify-items: center; }
 .avance-leyenda { display: grid; gap: 10px; align-content: start; min-width: 0; }
