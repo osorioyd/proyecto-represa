@@ -414,3 +414,17 @@ test('sin almacenamiento, volver a elegir a un jugador (o ir y volver de otro) n
   assert.equal(e.perfil.nombre, 'Ana');
   assert.equal(e.fondo, FONDO_INICIAL - 6);
 });
+
+test('el avance de las misiones de una fase se guarda, no baja al retomarla y se borra al terminarla', () => {
+  const almacen = almacenFalso();
+  const e = crearEstado(almacen);
+  assert.equal(e.avanceDeFase('cap1'), 0);
+  e.anotarAvance('cap1', 1 / 3);
+  assert.equal(e.avanceDeFase('cap1'), 0, 'solo cuenta en una fase empezada');
+  e.capituloEnCurso('cap1');
+  e.anotarAvance('cap1', 2 / 3);
+  e.anotarAvance('cap1', 1 / 3); // al volver al capítulo, las misiones resueltas se repasan desde la primera
+  assert.equal(crearEstado(almacen).avanceDeFase('cap1'), 2 / 3);
+  e.completarCapitulo('cap1', { estrellas: 3 });
+  assert.equal(e.avanceDeFase('cap1'), 0);
+});

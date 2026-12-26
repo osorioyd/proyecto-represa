@@ -5,7 +5,7 @@ import { crearJugadores } from './core/jugadores.js';
 import { crearRanking } from './core/ranking.js';
 import { crearCompilador } from './core/respuestas.js';
 import { CAPITULOS } from './capitulos/index.js';
-import { ETAPAS, ETAPA_FINAL, etapaDeAvance, porcentajeObra } from './core/obra.js';
+import { ETAPAS, ETAPA_FINAL, avanceDeObra, porcentajeObra } from './core/obra.js';
 import { ESTADO_CAPITULO, estadoCapitulo, leerDesbloqueoDev, sePuedeJugar, esPractica, CLAVE_DESBLOQUEO_DEV } from './core/progreso.js';
 import { el, millones } from './ui/dom.js';
 import { iniciarTema } from './ui/tema.js';
@@ -47,6 +47,9 @@ async function montarObra(contenedor, opciones) {
     if (!contenedor.isConnected) return null; // el jugador ya cambió de pantalla
     const obra = crearObra3D(contenedor, opciones);
     escenas.push({ obra, nodo: contenedor });
+    if (!esFondo) {
+      contenedor.append(el('button', { type: 'button', class: 'btn btn-sec visor-camara', onclick: () => obra.restablecerCamara() }, 'Restablecer cámara'));
+    }
     return obra;
   } catch (error) {
     console.warn('Vista 3D no disponible:', error);
@@ -179,7 +182,7 @@ function pedirReinicio(zona) {
 
 // ---------- Mapa de la obra ----------
 function cabeceraMapa(completados, avance) {
-  const porcentaje = Math.round(porcentajeObra(avance));
+  const porcentaje = Math.round(porcentajeObra(avance.etapa, avance.fraccion));
   return el('header', { class: 'mapa-cab' },
     el('div', {},
       el('h1', {}, 'Mapa de la obra'),
@@ -205,40 +208,53 @@ function avisoModoDesarrollo() {
     `Modo desarrollador: todos los capítulos están desbloqueados (localStorage "${CLAVE_DESBLOQUEO_DEV}").`);
 }
 
-/** Visor 3D del avance real, con botones para previsualizar cómo se construye cada fase. */
+const AVANCE_REAL = 'avance'; // vista del visor: la obra tal como va, con la fase a medias; las demás son números de fase
+
+/**
+ * Visor 3D del avance real, con botones para ver cada fase completa.
+ * @param {{ etapa: number, fraccion: number }} avance
+ */
 function crearVisorAvance(avance) {
-  const visor = el('div', { class: 'visor-3d' }, el('span', { class: 'visor-ayuda' }, 'Arrastra para girar · rueda para acercar'));
+  const visor = el('div', { class: 'visor-3d' }, el('span', { class: 'visor-ayuda' }, 'Arrastra para girar · zoom: rueda o dos dedos'));
   const titulo = el('h2', {});
   const texto = el('p', {});
   const etiqueta = el('span', { class: 'etiqueta-vista' });
-  const botonVolver = el('button', { type: 'button', class: 'btn btn-texto', hidden: true, onclick: () => verEtapa(avance) }, 'Volver a mi avance');
+  const botonVolver = el('button', { type: 'button', class: 'btn btn-texto', hidden: true, onclick: () => ver(AVANCE_REAL) }, 'Volver a mi avance');
+  const faseAMedias = avance.fraccion < 1;
   let obra = null;
-  let etapaVista = avance;
+  let vista = AVANCE_REAL;
   const chips = ETAPAS.map((e) => el('button', {
     type: 'button',
     class: 'chip-etapa',
     'aria-pressed': 'false',
-    onclick: () => verEtapa(e.n, { construir: true }),
+    onclick: () => ver(e.n, { construir: true }),
   }, e.n === 0 ? 'Inicio' : `Fase ${e.n}`));
 
-  function tipoDeVista(n) {
-    if (n === avance) return { tipo: 'actual', texto: 'Tu avance actual' };
-    if (n > avance) return { tipo: 'previa', texto: 'Vista previa: aún no construido' };
+  function describir(n) {
+    if (n === AVANCE_REAL) return { tipo: 'actual', texto: faseAMedias ? `Tu avance actual: fase ${avance.etapa} en obra` : 'Tu avance actual' };
+    if (n > avance.etapa || (n === avance.etapa && faseAMedias)) return { tipo: 'previa', texto: 'Vista previa: aún no construido' };
     return { tipo: 'hecha', texto: 'Fase ya construida' };
   }
 
-  function verEtapa(n, { construir = false } = {}) {
-    etapaVista = n;
-    const vista = tipoDeVista(n);
-    titulo.textContent = ETAPAS[n].titulo;
-    texto.textContent = ETAPAS[n].construye;
-    etiqueta.textContent = vista.texto;
-    etiqueta.dataset.tipo = vista.tipo;
-    chips.forEach((c, i) => c.setAttribute('aria-pressed', String(i === n)));
-    botonVolver.hidden = n === avance; // solo tiene sentido mientras se mira otra fase
-    if (!obra) return;
-    if (construir && n > 0) obra.ponerEtapa(n - 1);
-    obra.ponerEtapa(n, { animar: construir });
+  /** Pone en el 3D la vista elegida; con `construir`, las piezas de esa fase salen del suelo. */
+  function dibujarVista({ construir = false } = {}) {
+    const { etapa, fraccion } = vista === AVANCE_REAL ? avance : { etapa: vista, fraccion: 1 };
+    if (construir && etapa > 0) obra?.ponerEtapa(etapa - 1);
+    obra?.ponerAvance(etapa, fraccion, { animar: construir });
+  }
+
+  function ver(n, opciones) {
+    vista = n === avance.etapa && !faseAMedias ? AVANCE_REAL : n; // la última fase completa es el avance mismo
+    const { tipo, texto: rotulo } = describir(vista);
+    const etapa = vista === AVANCE_REAL ? avance.etapa : vista;
+    titulo.textContent = ETAPAS[etapa].titulo;
+    texto.textContent = ETAPAS[etapa].construye;
+    etiqueta.textContent = rotulo;
+    etiqueta.dataset.tipo = tipo;
+    const marcada = vista === AVANCE_REAL && faseAMedias ? null : etapa; // a medias, ningún botón muestra lo que se ve
+    chips.forEach((c, i) => c.setAttribute('aria-pressed', String(i === marcada)));
+    botonVolver.hidden = vista === AVANCE_REAL;
+    dibujarVista(opciones);
   }
 
   const nodo = el('section', { class: 'avance', 'aria-label': 'Avance de la obra en 3D' },
@@ -253,15 +269,15 @@ function crearVisorAvance(avance) {
   );
 
   function mostrarFase(n) {
-    verEtapa(n, { construir: true });
+    ver(n, { construir: true });
     visor.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function iniciar() {
-    verEtapa(avance);
-    montarObra(visor, { etapa: avance, modo: 'visor' }).then((o) => {
+    ver(AVANCE_REAL);
+    montarObra(visor, { ...avance, modo: 'visor' }).then((o) => {
       obra = o;
-      if (etapaVista !== avance) obra?.ponerEtapa(etapaVista); // eligió otra fase mientras cargaba
+      dibujarVista(); // por si eligió otra fase mientras cargaba
     });
   }
 
@@ -344,7 +360,7 @@ function mapa() {
   anunciarRacha(null); // la racha es de cada capítulo: en el mapa no se muestra
   registrarEnRanking();
   const completados = CAPITULOS.filter((c) => estado.capitulos[c.id]).length;
-  const avance = etapaDeAvance(estado.capitulos);
+  const avance = avanceDeObra(estado.capitulos, estado.avanceDeFase);
   const visorAvance = crearVisorAvance(avance);
   const victoria = obraInaugurada() ? crearTarjetaVictoria() : null;
   const seccionRanking = crearSeccionRanking();
@@ -423,7 +439,11 @@ async function abrirCapitulo(capitulo) {
       ...(practica ? [avisoPractica()] : []), // replaceChildren, a diferencia de el(), escribiría «null»
       el('div', { class: 'vista-capitulo' }, columna, panel.nodo),
     );
-    modulo.montar(columna, { ...ctxBase, estado: estadoDelCapitulo, practica, alSalir: mapa, completarMision: panel.completarMision });
+    const completarMision = (indice, opciones) => {
+      panel.completarMision(indice, opciones);
+      if (!practica) estado.anotarAvance(capitulo.id, panel.fraccion());
+    };
+    modulo.montar(columna, { ...ctxBase, estado: estadoDelCapitulo, practica, alSalir: mapa, completarMision });
     anunciarRacha(leerRacha(estadoDelCapitulo.capituloEnCurso(capitulo.id)));
     panel.iniciar();
     window.scrollTo({ top: 0 });

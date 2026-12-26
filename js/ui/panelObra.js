@@ -130,5 +130,5 @@ export function crearPanelObra({ montarObra }, { etapa, misiones }) {
     escritorio?.addEventListener?.('change', alCambiarAncho);
   }
 
-  return { nodo, iniciar, completarMision };
+  return { nodo, iniciar, completarMision, fraccion };
 }

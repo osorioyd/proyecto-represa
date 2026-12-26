@@ -62,7 +62,7 @@ index.html        Página y barra superior
 css/estilos.css   Estilos (claro y oscuro)
 js/main.js        Portada, mapa y carga de capítulos
 js/core/          Reglas del juego y guardado, sin DOM
-js/ui/            Interfaz: preguntas, gráficas, 3D, barra superior, ranking
+js/ui/            Interfaz: preguntas, gráficas, 3D (obra3d.js y escena3d/), barra superior, ranking
 js/capitulos/     Un directorio por capítulo; el registro está en index.js
 lib/              Librerías, con su versión y licencia
 scripts/          Servidor local
