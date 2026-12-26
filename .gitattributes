@@ -1,0 +1,2 @@
+# Las librerías se guardan tal como se publicaron: git no les cambia los saltos de línea.
+lib/** -text linguist-vendored

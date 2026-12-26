@@ -19,12 +19,15 @@ import { anunciarRacha, leerRacha } from './ui/racha.js';
 import { crearTablero } from './ui/extras.js';
 import { crearSeccionRanking } from './ui/ranking.js';
 import { crearSelectorJugador, SIN_NOMBRE } from './ui/jugadores.js';
+import { librerias } from './ui/librerias.js';
+import { botonReintentar, importarConReintento } from './ui/reintento.js';
 import { estrellasTotales } from './core/recompensas.js';
 
 // ---------- Escenas 3D (se cargan aparte: si Three.js falla, el juego sigue sin 3D) ----------
 let escenas = [];
 let alDejarLaPantalla = []; // relojes y suscripciones de la pantalla actual
 let pantallaActual = 0; // cambia con cada pantalla: así una carga lenta sabe si el jugador ya se fue
+let repintarPantalla = () => {}; // vuelve a mostrar la pantalla actual (cuando se recuperan las librerías)
 
 function limpiarPantalla() {
   pantallaActual += 1;
@@ -37,8 +40,10 @@ function limpiarPantalla() {
 
 /** Monta la obra en 3D dentro de `contenedor`. Devuelve el controlador o null si no hay WebGL. */
 async function montarObra(contenedor, opciones) {
+  const importar = () => import('./ui/obra3d.js');
+  const esFondo = opciones?.modo === 'fondo'; // el fondo de la portada es un adorno: si falla, no se avisa
   try {
-    const { crearObra3D } = await import('./ui/obra3d.js');
+    const { crearObra3D } = esFondo ? await importar() : await importarConReintento(importar, contenedor, 'No cargó la vista 3D. El juego funciona igual.');
     if (!contenedor.isConnected) return null; // el jugador ya cambió de pantalla
     const obra = crearObra3D(contenedor, opciones);
     escenas.push({ obra, nodo: contenedor });
@@ -46,7 +51,7 @@ async function montarObra(contenedor, opciones) {
   } catch (error) {
     console.warn('Vista 3D no disponible:', error);
     contenedor.classList.add('sin-3d');
-    if (opciones?.modo !== 'fondo') {
+    if (!esFondo) {
       contenedor.replaceChildren(el('p', { class: 'aviso-3d' }, 'Tu navegador no pudo mostrar la vista 3D. El juego funciona igual.'));
     }
     return null;
@@ -74,8 +79,9 @@ const app = document.getElementById('app');
 
 const ctxBase = {
   estado,
-  math: window.math,
-  compilar: window.math ? crearCompilador(window.math) : () => { throw new Error('math.js no cargó'); },
+  // math.js se lee al usarlo: puede llegar después, con «Reintentar».
+  get math() { return window.math; },
+  compilar: (expr) => crearCompilador(window.math)(expr),
   montarObra,
 };
 
@@ -121,6 +127,7 @@ function mostrarSelectorJugador(zona) {
 
 // ---------- Portada ----------
 function portada({ elegirJugador = false } = {}) {
+  repintarPantalla = () => {}; // la portada no tiene fórmulas, y repintarla borraría el nombre a medio escribir
   anunciarRacha(null);
   limpiarPantalla();
   navegacion.marcar(LUGAR.INICIO);
@@ -206,6 +213,7 @@ function crearVisorAvance(avance) {
   const etiqueta = el('span', { class: 'etiqueta-vista' });
   const botonVolver = el('button', { type: 'button', class: 'btn btn-texto', hidden: true, onclick: () => verEtapa(avance) }, 'Volver a mi avance');
   let obra = null;
+  let etapaVista = avance;
   const chips = ETAPAS.map((e) => el('button', {
     type: 'button',
     class: 'chip-etapa',
@@ -220,6 +228,7 @@ function crearVisorAvance(avance) {
   }
 
   function verEtapa(n, { construir = false } = {}) {
+    etapaVista = n;
     const vista = tipoDeVista(n);
     titulo.textContent = ETAPAS[n].titulo;
     texto.textContent = ETAPAS[n].construye;
@@ -250,7 +259,10 @@ function crearVisorAvance(avance) {
 
   function iniciar() {
     verEtapa(avance);
-    montarObra(visor, { etapa: avance, modo: 'visor' }).then((o) => { obra = o; });
+    montarObra(visor, { etapa: avance, modo: 'visor' }).then((o) => {
+      obra = o;
+      if (etapaVista !== avance) obra?.ponerEtapa(etapaVista); // eligió otra fase mientras cargaba
+    });
   }
 
   return { nodo, iniciar, mostrarFase };
@@ -326,6 +338,7 @@ function mapa() {
     portada({ elegirJugador: true }); // se juega siempre como alguien: así la partida queda guardada con su nombre
     return;
   }
+  repintarPantalla = mapa;
   limpiarPantalla();
   navegacion.marcar(LUGAR.MAPA);
   anunciarRacha(null); // la racha es de cada capítulo: en el mapa no se muestra
@@ -336,7 +349,8 @@ function mapa() {
   const victoria = obraInaugurada() ? crearTarjetaVictoria() : null;
   const seccionRanking = crearSeccionRanking();
   const carrera = crearVitrinaCarrera();
-  const tablero = crearTablero(estado, ctxBase, { alTerminar: registrarEnRanking });
+  // Sin las librerías no se puede leer ninguna respuesta: el tablero espera, para que no corra el reloj de un imprevisto.
+  const tablero = librerias.completas ? crearTablero(estado, ctxBase, { alTerminar: registrarEnRanking }) : null;
   const repintar = () => {
     seccionRanking.pintar(estado.ranking, estado.partida);
     victoria?.actualizar();
@@ -368,12 +382,25 @@ function avisoPractica() {
     'Esta fase ya está construida: lo que hagas aquí no cobra del fondo, no suma reputación ni cambia tus estrellas.');
 }
 
+/** Pantalla para cuando el capítulo no se puede mostrar: se reintenta aquí mismo o se vuelve al mapa. */
+function capituloNoDisponible(texto, reintentar) {
+  app.replaceChildren(
+    el('div', { class: 'aviso-error' },
+      el('h2', {}, 'No se pudo cargar el capítulo'),
+      el('p', {}, texto),
+      el('div', { class: 'acciones' },
+        botonReintentar(reintentar),
+        el('button', { type: 'button', class: 'btn btn-sec', onclick: mapa }, 'Volver al mapa'))),
+  );
+}
+
 async function abrirCapitulo(capitulo) {
   const estadoFase = estadoDeCapitulo(CAPITULOS.indexOf(capitulo));
   if (!sePuedeJugar(estadoFase)) {
     mapa();
     return;
   }
+  repintarPantalla = () => abrirCapitulo(capitulo);
   const practica = esPractica(estadoFase);
   // En práctica el capítulo juega con un estado aparte, en memoria: la partida real no cambia.
   const estadoDelCapitulo = practica ? crearEstado(null) : estado;
@@ -381,6 +408,11 @@ async function abrirCapitulo(capitulo) {
   navegacion.marcar(LUGAR.FASE, capitulo);
   const estaPantalla = pantallaActual;
   const yaSeFue = () => estaPantalla !== pantallaActual; // usó la barra mientras el capítulo cargaba
+  if (!librerias.completas) {
+    // Sin fórmulas hay retos que no se pueden resolver: mejor no abrir el capítulo que cobrar errores.
+    capituloNoDisponible('Faltan las librerías de fórmulas y sin ellas los ejercicios no funcionan. Revisa tu conexión.', recuperarLibrerias);
+    return;
+  }
   app.replaceChildren(el('p', { class: 'cargando' }, 'Cargando capítulo…'));
   try {
     const { default: modulo } = await capitulo.cargar();
@@ -398,12 +430,7 @@ async function abrirCapitulo(capitulo) {
   } catch (error) {
     console.error(error);
     if (yaSeFue()) return;
-    app.replaceChildren(
-      el('div', { class: 'aviso-error' },
-        el('h2', {}, 'No se pudo cargar el capítulo'),
-        el('p', {}, 'Revisa tu conexión a internet y recarga la página.'),
-        el('button', { type: 'button', class: 'btn btn-pri', onclick: mapa }, 'Volver al mapa')),
-    );
+    capituloNoDisponible('Revisa tu conexión. Si sigue igual, recarga la página: tu avance está guardado.', () => abrirCapitulo(capitulo));
   }
 }
 
@@ -426,10 +453,28 @@ function mostrarQuiebra() {
   document.body.append(capa);
 }
 
-// ---------- Arranque ----------
-if (!window.katex || !window.math) {
-  document.getElementById('aviso-librerias').hidden = false;
+// ---------- Librerías de fórmulas ----------
+const avisoLibrerias = document.getElementById('aviso-librerias');
+const textoAvisoLibrerias = el('p', {});
+avisoLibrerias.append(textoAvisoLibrerias, botonReintentar(recuperarLibrerias));
+
+function mostrarAvisoLibrerias(texto) {
+  textoAvisoLibrerias.textContent = texto;
+  avisoLibrerias.hidden = false;
 }
+
+/** Pide otra vez lo que falta; si llega todo, quita el aviso y vuelve a pintar la pantalla con sus fórmulas. */
+async function recuperarLibrerias() {
+  if (await librerias.reintentar()) {
+    avisoLibrerias.hidden = true;
+    repintarPantalla();
+  } else {
+    mostrarAvisoLibrerias('Las librerías de fórmulas siguen sin cargar. Revisa tu conexión y prueba otra vez en un momento.');
+  }
+}
+
+// ---------- Arranque ----------
+if (!librerias.completas) mostrarAvisoLibrerias('No cargaron las librerías de fórmulas: el mapa funciona, pero los ejercicios y el tablero del pueblo no.');
 iniciarTema();
 iniciarHud(estado, { alQuebrar: mostrarQuiebra });
 iniciarCarrera(estado);

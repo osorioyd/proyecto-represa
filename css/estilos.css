@@ -545,7 +545,7 @@ button.nav-lugar:hover { background: var(--reja); color: var(--tinta); }
   border-radius: 3px;
 }
 .sin-3d { display: grid; place-items: center; aspect-ratio: auto; min-height: 120px; }
-.aviso-3d { color: var(--tinta-suave); padding: 16px; text-align: center; }
+.aviso-3d { color: var(--tinta-suave); padding: 16px; text-align: center; display: grid; gap: 10px; justify-items: center; }
 .avance-leyenda { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .avance-leyenda h2 { font-size: 1.5rem; }
 .avance-leyenda p { color: var(--tinta-suave); }
@@ -577,6 +577,7 @@ button.nav-lugar:hover { background: var(--reja); color: var(--tinta); }
 /* ---------- Avisos y fin de partida ---------- */
 .cargando { color: var(--tinta-suave); }
 .aviso-error { background: var(--peligro-fondo); color: var(--peligro); padding: 12px 16px; border-radius: var(--radio); margin: 16px; display: grid; gap: 8px; }
+.aviso-error .btn { justify-self: start; }
 .capa-fin { position: fixed; inset: 0; background: rgba(10, 18, 22, 0.7); display: grid; place-items: center; padding: 16px; z-index: 20; }
 .tarjeta-fin { background: var(--superficie); border-radius: var(--radio); padding: 24px; max-width: 440px; display: grid; gap: 14px; }
 .tarjeta-fin h2 { color: var(--peligro); font-size: 1.6rem; }

@@ -25,6 +25,7 @@ test('los módulos se sirven como JavaScript (requisito de los navegadores)', ()
   assert.equal(tipoDeContenido('main.js'), 'text/javascript; charset=utf-8');
   assert.equal(tipoDeContenido('estilos.css'), 'text/css; charset=utf-8');
   assert.equal(tipoDeContenido('index.html'), 'text/html; charset=utf-8');
+  assert.equal(tipoDeContenido('KaTeX_Main-Regular.woff2'), 'font/woff2');
   assert.equal(tipoDeContenido('archivo.desconocido'), 'application/octet-stream');
 });
 

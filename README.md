@@ -4,7 +4,7 @@ Juego web de Cálculo Integral (ACA, CUN). Eres la ingeniera o el ingeniero jefe
 
 **Jugar:** <https://osorioyd.github.io/proyecto-represa/>
 
-Funciona en el navegador, en computador o celular, sin instalar nada ni crear cuenta. Necesita internet para cargar las librerías.
+Funciona en el navegador, en computador o celular, sin instalar nada ni crear cuenta.
 
 ## Las fases
 
@@ -37,9 +37,12 @@ Varias personas pueden jugar en el mismo navegador, cada una con su partida. El 
 Requiere Node.js 18 o superior. No hay dependencias que instalar ni paso de compilación.
 
 ```bash
-npm start   # http://localhost:8080
-npm test
+npm start                # http://localhost:8080
+npm test                 # reglas y cálculos
+npm run test:navegador   # el juego en un celular simulado
 ```
+
+Las pruebas de navegador necesitan Node.js 22 o superior y Chrome o Edge instalado.
 
 El juego usa módulos de JavaScript, así que no abre con doble clic en `index.html`.
 
@@ -61,13 +64,14 @@ js/main.js        Portada, mapa y carga de capítulos
 js/core/          Reglas del juego y guardado, sin DOM
 js/ui/            Interfaz: preguntas, gráficas, 3D, barra superior, ranking
 js/capitulos/     Un directorio por capítulo; el registro está en index.js
+lib/              Librerías, con su versión y licencia
 scripts/          Servidor local
-tests/            Pruebas con node:test
+tests/            Pruebas con node:test (en navegador/, las de celular)
 ```
 
 Cada capítulo separa sus cálculos (`logica.js`, con pruebas) de sus pantallas (`capitulo.js` y un archivo por reto). El paso a paso de cada pregunta está en `procedimientos.js`.
 
-Librerías, desde CDN: KaTeX (fórmulas), math.js (expresiones) y Three.js (3D). Sin WebGL, el juego funciona igual, pero sin la vista 3D.
+Librerías, incluidas en `lib/`: KaTeX (fórmulas), math.js (expresiones) y Three.js (3D). De internet solo se piden las tipografías; sin ellas se usan las del equipo. Sin WebGL, el juego funciona igual, pero sin la vista 3D.
 
 ### Publicar
 
