@@ -18,19 +18,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css">
+  <link rel="stylesheet" href="lib/katex/katex.min.css" data-libreria="katex-estilos">
   <link rel="stylesheet" href="css/estilos.css">
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/13.2.0/math.min.js"></script>
+  <script defer src="lib/katex/katex.min.js" data-libreria="katex"></script>
+  <script defer src="lib/mathjs/math.js" data-libreria="mathjs"></script>
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        "three": "./lib/three/three.module.min.js",
+        "three/addons/": "./lib/three/addons/"
       }
     }
   </script>
-  <script type="module" src="js/main.js"></script>
+  <!-- Si falla main.js o cualquiera de sus módulos, el juego no arranca: se avisa sin depender de ellos. -->
+  <script type="module" src="js/main.js" onerror="document.getElementById('aviso-arranque').hidden = false; document.getElementById('app').hidden = true"></script>
 </head>
 <body>
   <header class="hud">
@@ -76,16 +77,20 @@
     </button>
   </header>
 
-  <div id="aviso-librerias" class="aviso-error" hidden>
-    No cargaron las librerías de fórmulas. El juego necesita internet la primera vez: recarga la página.
+  <div id="aviso-arranque" class="aviso-error" role="alert" hidden>
+    <p>El juego no terminó de cargar. Tu partida guardada no se pierde. Revisa la conexión y vuelve a intentarlo.</p>
+    <p>Si abriste <code>index.html</code> con doble clic, usa <code>npm start</code> o la página publicada.</p>
+    <button type="button" class="btn btn-pri" onclick="location.reload()">Reintentar</button>
   </div>
+  <div id="aviso-librerias" class="aviso-error" role="alert" hidden></div>
 
   <main id="app" class="contenido">
     <noscript>Este juego necesita JavaScript activado.</noscript>
+    <p class="cargando">Cargando el juego…</p>
   </main>
 
   <footer class="pie">
-    ACA Cálculo Integral · CUN · Versión 1.9.0
+    ACA Cálculo Integral · CUN · Versión 1.10.0
   </footer>
 </body>
 </html>

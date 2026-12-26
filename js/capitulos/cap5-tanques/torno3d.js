@@ -1,8 +1,9 @@
 // Vista 3D del torno (capítulo 5): el sólido aparece como una pila de discos (o de arandelas, si hay hueco) que se
 // rearma en vivo mientras el jugador mueve los puntos del perfil. Three.js se carga aparte: si no está disponible
-// (sin conexión o sin WebGL), la vista lo avisa y el reto sigue funcionando con el editor 2D.
+// (sin conexión o sin WebGL), la vista lo avisa, ofrece reintentar la carga y el reto sigue funcionando con el editor 2D.
 
 import { el } from '../../ui/dom.js';
+import { importarConReintento } from '../../ui/reintento.js';
 import { radioDelPerfil } from './logica.js';
 
 const DISCOS = 20;
@@ -11,17 +12,21 @@ const ALTO_PX = 220;
 const GIRO_POR_CUADRO = 0.006;
 const COLORES = Object.freeze([0xd3921a, 0xb87710]);
 
+function mostrarNoDisponible(nodo) {
+  nodo.replaceChildren(el('p', { class: 'torno-3d-aviso' }, 'La vista 3D no está disponible en este navegador; el perfil sigue funcionando.'));
+}
+
 /**
  * @returns {{ nodo: HTMLElement, actualizar(forma: { xs:number[], exterior:number[], interior?:number[] }): void }}
  */
 export function crearVista3D() {
-  const nodo = el('div', { class: 'torno-3d', role: 'img', 'aria-label': 'Vista 3D de la pieza: una pila de discos que gira' });
+  const nodo = el('div', { class: 'torno-3d' });
   let forma = null;
   let motor = null; // { renderizar(forma) } cuando Three.js ya cargó
 
-  import('three')
+  importarConReintento(() => import('three'), nodo, 'No cargó la vista 3D; el perfil sigue funcionando.')
     .then((THREE) => { motor = crearMotor(THREE, nodo); if (forma) motor.reconstruir(forma); })
-    .catch(() => { nodo.replaceChildren(el('p', { class: 'torno-3d-aviso' }, 'La vista 3D no está disponible en este navegador; el perfil sigue funcionando.')); });
+    .catch((error) => { console.warn('Torno 3D no disponible:', error); mostrarNoDisponible(nodo); });
 
   return {
     nodo,
@@ -38,10 +43,12 @@ function crearMotor(THREE, nodo) {
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   } catch {
-    nodo.replaceChildren(el('p', { class: 'torno-3d-aviso' }, 'La vista 3D no está disponible en este navegador; el perfil sigue funcionando.'));
+    mostrarNoDisponible(nodo);
     return { reconstruir() {} };
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.domElement.setAttribute('role', 'img');
+  renderer.domElement.setAttribute('aria-label', 'Vista 3D de la pieza: una pila de discos que gira');
   nodo.replaceChildren(renderer.domElement);
 
   const escena = new THREE.Scene();

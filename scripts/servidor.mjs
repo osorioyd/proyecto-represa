@@ -25,6 +25,7 @@ const TIPOS = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 };
 
 export const tipoDeContenido = (ruta) => TIPOS[extname(ruta).toLowerCase()] ?? 'application/octet-stream';
@@ -70,7 +71,8 @@ function responder(peticion, respuesta) {
   });
 }
 
-function iniciar(puerto) {
+/** Con puerto 0, el sistema elige uno libre (lo usan las pruebas de navegador). */
+export function iniciar(puerto) {
   const servidor = createServer(responder);
   servidor.on('error', (error) => {
     if (error.code !== 'EADDRINUSE') throw error;
@@ -79,8 +81,9 @@ function iniciar(puerto) {
     process.exitCode = 1;
   });
   servidor.listen(puerto, '127.0.0.1', () => {
-    console.log(`Proyecto Represa en http://localhost:${puerto}  (Ctrl + C para detener)`);
+    console.log(`Proyecto Represa en http://localhost:${servidor.address().port}  (Ctrl + C para detener)`);
   });
+  return servidor;
 }
 
 const seEjecutaDirecto = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
