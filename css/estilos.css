@@ -430,6 +430,7 @@ button.nav-lugar:hover { background: var(--reja); color: var(--tinta); }
 .opcion { display: flex; gap: 10px; align-items: center; border: 1px solid var(--linea); border-radius: var(--radio); padding: 10px 12px; cursor: pointer; background: var(--papel); }
 .opcion:has(input:checked) { border-color: var(--rio); background: var(--rio-suave); }
 .intentos { font: 0.82rem var(--f-datos); color: var(--tinta-suave); margin-left: auto; }
+.aviso-cobro { margin: 0; font-size: 0.85rem; color: var(--tinta-suave); }
 .retro:empty { display: none; }
 .retro { border-radius: var(--radio); padding: 8px 12px; font-size: 0.95rem; }
 .retro-ok { background: var(--ok-fondo); color: var(--ok); }

@@ -12,11 +12,16 @@ import * as THREE from 'three';
 import { estadoObra, ETAPA_FINAL } from '../core/obra.js';
 import { altura, CAMPAMENTO, LOTE } from '../core/terreno.js';
 import { EVENTO_TEMA, TEMA, temaActual } from './tema.js';
-import { COLORES, geometriaTejado, liberar, malla, mat, texturaGrano } from './escena3d/comun.js';
-import { crearCamaraVisor } from './escena3d/camaraVisor.js';
+import { crearLamina } from './escena3d/agua.js';
+import { COLORES, crearMaterialesObra, geometriaTejado, liberar, malla, mat, texturaEnMetros, texturaGrano } from './escena3d/comun.js';
+import { crearCamaraVisor, ubicarCamaraInicial } from './escena3d/camaraVisor.js';
 import { crearContenedores, crearGrua, crearMateriales, crearTaller } from './escena3d/campamento.js';
+import { crearCanal, crearTanque, crearTuberia } from './escena3d/conduccion.js';
 import { crearDron } from './escena3d/dron.js';
 import { crearIglesia } from './escena3d/iglesia.js';
+import { ALTO_VANO, CASA_MAQUINAS, cotaDelMuro } from './escena3d/medidas.js';
+import { crearMuro } from './escena3d/muro.js';
+import { crearCompuertas, crearVertedero } from './escena3d/vertedero.js';
 
 const CIELO_DIA = new THREE.Color('#cfe3ec');
 const CIELO_DIA_OSCURO = new THREE.Color('#16303c');
@@ -451,7 +456,7 @@ function crearInstrumentos() {
     pieza.scale.multiplyScalar(ESCALA_MAQUINARIA);
   });
   // Limnímetro: franjas rojas y blancas de 0,5 m para leer el nivel del agua.
-  const [lx, lz] = [12, 3.8];
+  const [lx, lz] = [30, 3.8]; // aguas abajo de la rampa del vertedero y de la casa de máquinas
   for (let k = 0; k < 10; k += 1) {
     const franja = malla(new THREE.BoxGeometry(0.3, 0.5, 0.12), mat(k % 2 === 0 ? '#c43b2b' : '#f4f1ea'), { sombra: false });
     franja.position.set(lx, -1.75 + k * 0.5, lz);
@@ -476,174 +481,13 @@ function crearArmadura() {
 }
 
 const LOSA = { ancho: 16, alto: 1.6, largo: 34, cota: -0.4 }; // su cara superior queda medio metro sobre el agua del río
-const MURO = { ancho: 6, largo: 76, base: -2.5 };
 
 /** Losa de cimentación vaciada en el cauce. */
-function crearCimientos() {
+function crearCimientos(materiales) {
   const g = new THREE.Group();
-  const losa = malla(new THREE.BoxGeometry(LOSA.ancho, LOSA.alto, LOSA.largo), mat(COLORES.concretoOscuro));
+  const losa = malla(texturaEnMetros(new THREE.BoxGeometry(LOSA.ancho, LOSA.alto, LOSA.largo)), materiales.concretoOscuro);
   losa.position.y = LOSA.cota - LOSA.alto / 2;
   g.add(losa);
-  return g;
-}
-
-function crearMuro() {
-  const g = new THREE.Group();
-  const cuerpo = malla(new THREE.BoxGeometry(MURO.ancho, 1, MURO.largo), mat(COLORES.concreto));
-  g.add(cuerpo);
-  g.userData.cuerpo = cuerpo;
-  return g;
-}
-
-// ---------- Conducción del agua: bocatoma → canal → tanque de carga → tubería → casa de máquinas ----------
-// Todo queda aguas abajo del muro (x > 3), donde el embalse no inunda, salvo la bocatoma, que toma el agua
-// en la cara del embalse por debajo de su nivel final (15 m). El canal baja con pendiente suave, nunca sube.
-
-const NIVEL_FINAL_EMBALSE = 15;
-const CASA_MAQUINAS = { x: 21, z: 13 };
-const TANQUE = { x: 8, z: 21.5, radio: 4.2, alto: 10, base: 13.4 };
-const CANAL = {
-  z: 21.3,
-  desdeX: -3.5, // atraviesa el estribo del muro
-  hastaX: TANQUE.x - TANQUE.radio,
-  cotaInicio: 14, // cota del fondo: el agua del canal queda bajo el nivel final del embalse
-  cotaFin: 13.8,
-  tramos: 6,
-  ancho: 3,
-  alto: 1.3,
-  grosor: 0.3,
-  holguraApoyo: 0.3, // si el fondo queda más alto que esto sobre el terreno, el tramo lleva un apoyo
-};
-const AGUA_EN_CANAL = 0.8; // altura del agua sobre el fondo del canal
-
-const cotaCanal = (x) =>
-  CANAL.cotaInicio + ((x - CANAL.desdeX) / (CANAL.hastaX - CANAL.desdeX)) * (CANAL.cotaFin - CANAL.cotaInicio);
-
-function tramoDeCanal(x, largo, materiales) {
-  const { z, ancho, alto, grosor, holguraApoyo } = CANAL;
-  const y = cotaCanal(x);
-  const tramo = new THREE.Group();
-  const fondo = malla(new THREE.BoxGeometry(largo, grosor, ancho), materiales.concreto);
-  fondo.position.set(x, y, z);
-  tramo.add(fondo);
-  for (const lado of [-1, 1]) {
-    const pared = malla(new THREE.BoxGeometry(largo, alto, grosor), materiales.concreto);
-    pared.position.set(x, y + alto / 2, z + lado * (ancho - grosor) / 2);
-    tramo.add(pared);
-  }
-  const suelo = altura(x, z);
-  if (y - suelo > holguraApoyo) {
-    const apoyo = malla(new THREE.BoxGeometry(0.8, y - suelo + 1, ancho * 0.7), materiales.apoyo);
-    apoyo.position.set(x, (y + suelo - 1) / 2, z);
-    tramo.add(apoyo);
-  }
-  return tramo;
-}
-
-/** Bocatoma en la cara del embalse: una caja con rejilla que queda medio sumergida cuando el embalse se llena. */
-function crearBocatoma(materiales) {
-  const x = CANAL.desdeX - 1.4;
-  const suelo = altura(x, CANAL.z);
-  const tope = NIVEL_FINAL_EMBALSE + 1.2;
-  const bocatoma = new THREE.Group();
-  const cuerpo = malla(new THREE.BoxGeometry(2.4, tope - suelo + 1, CANAL.ancho + 1), materiales.apoyo);
-  cuerpo.position.set(x, (tope + suelo - 1) / 2, CANAL.z);
-  const rejilla = malla(new THREE.BoxGeometry(0.2, 1.6, CANAL.ancho - 0.4), mat(COLORES.acero));
-  rejilla.position.set(x - 1.25, cotaCanal(CANAL.desdeX) + 0.8, CANAL.z);
-  bocatoma.add(cuerpo, rejilla);
-  return bocatoma;
-}
-
-function crearCanal() {
-  const g = new THREE.Group();
-  const materiales = {
-    concreto: mat(COLORES.concreto),
-    apoyo: mat(COLORES.concretoOscuro),
-    agua: mat(COLORES.agua, { transparent: true, opacity: 0.85, roughness: 0.2 }),
-  };
-  const largo = (CANAL.hastaX - CANAL.desdeX) / CANAL.tramos;
-  for (let i = 0; i < CANAL.tramos; i += 1) g.add(tramoDeCanal(CANAL.desdeX + largo * (i + 0.5), largo, materiales));
-  g.add(crearBocatoma(materiales));
-
-  // El agua solo corre por el canal cuando el embalse llega a la bocatoma (central en operación).
-  const largoTotal = CANAL.hastaX - CANAL.desdeX;
-  const agua = malla(new THREE.BoxGeometry(largoTotal, 0.12, CANAL.ancho - 2 * CANAL.grosor), materiales.agua, { sombra: false });
-  const xMedio = (CANAL.desdeX + CANAL.hastaX) / 2;
-  agua.position.set(xMedio, cotaCanal(xMedio) + AGUA_EN_CANAL, CANAL.z);
-  agua.rotation.z = Math.atan2(CANAL.cotaFin - CANAL.cotaInicio, largoTotal);
-  agua.visible = false;
-  g.add(agua);
-  g.userData.agua = agua;
-  return g;
-}
-
-function crearCompuertas() {
-  const g = new THREE.Group();
-  for (const z of [-7, 0, 7]) {
-    const marco = malla(new THREE.BoxGeometry(1.2, 4.6, 5.2), mat(COLORES.acero));
-    marco.position.set(-3.3, 14.2, z);
-    const hoja = malla(new THREE.BoxGeometry(0.6, 3.6, 4.2), mat('#c0472f'));
-    hoja.position.set(-3.8, 14, z);
-    g.add(marco, hoja);
-  }
-  const baranda = malla(new THREE.BoxGeometry(0.3, 1, 76), mat(COLORES.acero));
-  baranda.position.set(2.8, 16, 0); // corona del muro: base −2,5 + 18 m
-  g.add(baranda);
-  return g;
-}
-
-function crearVertedero() {
-  const g = new THREE.Group();
-  const largo = Math.hypot(12, 17);
-  const rampa = malla(new THREE.BoxGeometry(largo, 0.5, 9), mat('#dfe9ef', { transparent: true, opacity: 0.85, roughness: 0.3 }), { sombra: false });
-  rampa.position.set(3 + 6, 15.5 - 8.5, 0);
-  rampa.rotation.z = -Math.atan2(17, 12);
-  const espuma = malla(new THREE.CylinderGeometry(5, 6, 1.2, 10), mat('#eef6f9', { transparent: true, opacity: 0.8 }), { sombra: false });
-  espuma.position.set(16, -1, 0);
-  g.add(rampa, espuma);
-  return g;
-}
-
-const PEDESTAL_TANQUE = 9; // metros de pedestal bajo el tanque: la ladera es empinada y el lado de abajo quedaría en el aire
-
-/** Tanque de carga al final del canal, sobre un pedestal de concreto que baja hasta la ladera. */
-function crearTanque() {
-  const { x, z, radio, alto, base } = TANQUE;
-  const g = new THREE.Group();
-  const pedestal = malla(new THREE.CylinderGeometry(radio + 0.4, radio + 0.8, PEDESTAL_TANQUE, 24), mat(COLORES.concretoOscuro));
-  pedestal.position.set(x, base - PEDESTAL_TANQUE / 2, z);
-  const cuerpo = malla(new THREE.CylinderGeometry(radio, radio, alto, 24), mat('#d4d8d0'));
-  cuerpo.position.set(x, base + alto / 2, z);
-  const anillo = malla(new THREE.CylinderGeometry(radio + 0.2, radio + 0.2, 0.6, 24), mat(COLORES.techo));
-  anillo.position.set(x, base + alto * 0.75, z);
-  const tapa = malla(new THREE.ConeGeometry(radio + 0.3, 1.8, 24), mat(COLORES.techo));
-  tapa.position.set(x, base + alto + 0.9, z);
-  g.add(pedestal, cuerpo, anillo, tapa);
-  return g;
-}
-
-/** Tubería de presión: baja por la ladera desde el pie del tanque hasta el costado de la casa de máquinas. */
-function crearTuberia() {
-  const pts = [];
-  const desde = { x: TANQUE.x + 1, z: TANQUE.z - TANQUE.radio - 0.4 };
-  const hasta = { x: CASA_MAQUINAS.x - 7.6, z: CASA_MAQUINAS.z - 3 };
-  for (let i = 0; i <= 24; i += 1) {
-    const t = i / 24;
-    const x = desde.x + (hasta.x - desde.x) * t;
-    const z = desde.z + (hasta.z - desde.z) * t;
-    pts.push(new THREE.Vector3(x, altura(x, z) + 2.6, z));
-  }
-  const acero = mat('#2b3a44', { roughness: 0.45, metalness: 0.4 });
-  const tubo = malla(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 1.1, 12), acero);
-  const g = new THREE.Group();
-  g.add(tubo);
-  // Apoyos de concreto bajo la tubería.
-  for (let i = 3; i < 24; i += 5) {
-    const p = pts[i];
-    const apoyo = malla(new THREE.BoxGeometry(1.6, 2.6, 1.6), mat(COLORES.concretoOscuro));
-    apoyo.position.set(p.x, p.y - 1.9, p.z);
-    g.add(apoyo);
-  }
   return g;
 }
 
@@ -779,17 +623,17 @@ function crearCable() {
 }
 
 // ---------- Escena ----------
+const NIVEL_DEL_RIO = -0.9;
+const BORDE_DEL_EMBALSE = -2.75; // llega hasta las hojas de las compuertas, dentro de los vanos del muro
+
 // Las piezas nuevas suben desde debajo del terreno, una tras otra.
 const PROFUNDIDAD_EMERGER = 30; // metros bajo su posición final
 const DURACION_EMERGER_S = 1.6;
 const ESCALONADO_EMERGER_S = 0.35; // retardo entre una pieza y la siguiente
 
-/** Vista aérea desde aguas abajo, relativa al punto de mira: se ven el pueblo, la casa de máquinas, el muro y el embalse. */
 const PANTALLA_ANGOSTA = '(max-width: 760px)';
 const SOMBRA_PX = { celular: 1024, escritorio: 2048 };
 const CENTRO_SOMBRAS = new THREE.Vector3(16, 0, 3); // entre la represa y el pueblo
-
-const DIRECCION_VISOR = new THREE.Vector3(84, 86, 66);
 
 export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor', acercar = false } = {}) {
   const reducirMovimiento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -823,37 +667,32 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
 
   const rand = aleatorio(20261215);
   const randTexturas = aleatorio(20261226); // aparte: así el bosque y las casas quedan como siempre
+  const randObra = aleatorio(20261228);
   escena.add(crearTerreno(randTexturas), crearArboles(rand));
   const { pueblo, ventanas } = crearPueblo(rand);
   escena.add(pueblo, ventanas);
 
-  const rio = new THREE.Mesh(new THREE.PlaneGeometry(440, 10), mat(COLORES.agua, { roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92 }));
-  rio.rotation.x = -Math.PI / 2;
-  rio.position.y = -0.9;
-  rio.receiveShadow = true;
-  escena.add(rio);
-
-  const embalse = new THREE.Mesh(new THREE.PlaneGeometry(214, 320), mat(COLORES.agua, { roughness: 0.2, metalness: 0.15, transparent: true, opacity: 0.9 }));
-  embalse.rotation.x = -Math.PI / 2;
-  embalse.position.set(-3 - 107, 0, 0);
-  embalse.receiveShadow = true;
-  escena.add(embalse);
+  const rio = crearLamina({ x0: -220, x1: 220, ancho: 10, celda: 2, hondura: 1.9, corriente: 1.2 });
+  rio.userData.ponerNivel(NIVEL_DEL_RIO);
+  const embalse = crearLamina({ x0: -217, x1: BORDE_DEL_EMBALSE, ancho: 320, celda: 3.2, hondura: 11, corriente: 0.25 });
+  escena.add(rio, embalse);
 
   /** Altura de lo que haya en el punto: el terreno, la losa o el muro. Así la grúa apoya la carga donde toca. */
   function sueloDeObra(x, z) {
     const cotas = [altura(x, z)];
     if (piezas.cimientos.visible && Math.abs(x) <= LOSA.ancho / 2 && Math.abs(z) <= LOSA.largo / 2) cotas.push(LOSA.cota);
-    if (piezas.muro.visible && Math.abs(x) <= MURO.ancho / 2) cotas.push(MURO.base + actual.muro);
+    if (piezas.muro.visible) cotas.push(cotaDelMuro(x, z, actual));
     return Math.max(...cotas);
   }
 
   // Estado animable.
-  const actual = { muro: 0, agua: -1, tarde: 0 };
-  const meta = { muro: 0, agua: -1, tarde: 0 };
+  const actual = { muro: 0, vano: 0, agua: -1, tarde: 0 }; // vano: altura del tramo central, donde va el vertedero
+  const meta = { ...actual };
   const emergiendo = []; // { obj, inicio }
   let etapaActual = -1;
   let reloj = 0;
 
+  const materialesObra = crearMaterialesObra(randObra);
   const piezas = {
     estacas: crearEstacas(),
     lindero: crearLindero(),
@@ -865,16 +704,16 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     excavacion: crearExcavacion(),
     instrumentos: crearInstrumentos(),
     armadura: crearArmadura(),
-    cimientos: crearCimientos(),
-    muro: crearMuro(),
-    canal: crearCanal(),
+    cimientos: crearCimientos(materialesObra),
+    muro: crearMuro(materialesObra),
+    canal: crearCanal(materialesObra),
     torres: crearTorres(),
     cable: crearCable(),
-    tanque: crearTanque(),
-    tuberia: crearTuberia(),
+    tanque: crearTanque(materialesObra),
+    tuberia: crearTuberia(materialesObra),
     casaMaquinas: crearCasaMaquinas(),
-    compuertas: crearCompuertas(),
-    vertedero: crearVertedero(),
+    compuertas: crearCompuertas(materialesObra),
+    vertedero: crearVertedero(materialesObra, randObra),
     subestacion: crearSubestacion(),
     lucesPueblo: ventanas,
   };
@@ -889,19 +728,16 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     const cielo = (oscuro ? CIELO_DIA_OSCURO : CIELO_DIA).clone().lerp(oscuro ? CIELO_TARDE_OSCURO : CIELO_TARDE, actual.tarde);
     escena.background.copy(cielo);
     escena.fog.color.copy(cielo);
-    hemi.intensity = (oscuro ? 0.7 : 1.1) - 0.35 * actual.tarde;
+    hemi.intensity = (oscuro ? 0.8 : 1.25) - 0.1 * actual.tarde; // la luz de ambiente deja ver las caras en sombra
     sol.intensity = (oscuro ? 1.3 : 2.2) - 0.5 * actual.tarde;
     sol.color.set('#fff3df').lerp(new THREE.Color('#ffc08a'), actual.tarde);
     sol.position.set(60, 80 - 30 * actual.tarde, 40).add(CENTRO_SOMBRAS);
   }
 
   function aplicarMuro() {
-    const h = actual.muro;
-    const muro = piezas.muro;
-    muro.userData.cuerpo.scale.y = Math.max(0.001, h);
-    muro.userData.cuerpo.position.y = MURO.base + h / 2;
+    if (piezas.muro.visible) piezas.muro.userData.ponerAltura(actual);
     embalse.visible = actual.agua > -0.5;
-    embalse.position.y = actual.agua;
+    if (embalse.visible) embalse.userData.ponerNivel(actual.agua);
   }
 
   /** Muestra la obra de `etapa` con `fraccion` (0 a 1) de sus misiones resueltas. */
@@ -925,9 +761,12 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
       }
     }
     meta.muro = obra.muro;
+    // El tramo central se termina antes que los lados: las compuertas se montan sobre él, no en el aire.
+    meta.vano = visibles.has('compuertas') ? ALTO_VANO : Math.min(obra.muro, ALTO_VANO);
     meta.agua = obra.agua;
     meta.tarde = obra.inaugurada ? 1 : 0;
-    piezas.canal.userData.agua.visible = obra.inaugurada;
+    for (const { userData } of [piezas.canal, piezas.vertedero]) userData.agua.visible = obra.inaugurada;
+    piezas.compuertas.userData.abrir(obra.inaugurada);
     if (!animarDeVerdad) {
       Object.assign(actual, meta);
       emergiendo.length = 0;
@@ -940,13 +779,6 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
   }
 
   const ponerEtapa = (n, opciones) => ponerAvance(n, 1, opciones);
-
-  let visor = null;
-  if (modo === 'visor') {
-    // Vista aérea desde aguas abajo: se ven a la vez el pueblo, la casa de máquinas, el muro y el embalse.
-    camara.position.copy(DIRECCION_VISOR).multiplyScalar(acercar ? 0.6 : 0.82).add(objetivo);
-    visor = crearCamaraVisor(camara, { lienzo: renderer.domElement, objetivo, girar: !reducirMovimiento });
-  }
 
   // Fondo: la cámara oscila alrededor de la vista aérea desde aguas abajo.
   const ANG_FONDO = 0.62;
@@ -969,6 +801,12 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
   const observadorTamano = new ResizeObserver(ajustarTamano);
   observadorTamano.observe(contenedor);
   ajustarTamano();
+
+  let visor = null;
+  if (modo === 'visor') {
+    ubicarCamaraInicial(camara, objetivo, { acercar });
+    visor = crearCamaraVisor(camara, { lienzo: renderer.domElement, objetivo, girar: !reducirMovimiento });
+  }
 
   let visible = true;
   const observadorVista = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
@@ -998,7 +836,7 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     // Muro, agua y luz se acercan a su meta.
     const k = 1 - Math.exp(-dt * 1.6);
     let cambio = false;
-    for (const clave of ['muro', 'agua', 'tarde']) {
+    for (const clave of Object.keys(meta)) {
       if (Math.abs(actual[clave] - meta[clave]) > 0.001) {
         actual[clave] += (meta[clave] - actual[clave]) * k;
         cambio = true;
@@ -1011,6 +849,7 @@ export function crearObra3D(contenedor, { etapa = 0, fraccion = 1, modo = 'visor
     for (const obj of Object.values(piezas)) {
       if (obj.visible && obj.userData.animar && !reducirMovimiento) obj.userData.animar(reloj, dt);
     }
+    if (!reducirMovimiento) for (const lamina of [rio, embalse]) lamina.userData.animar(reloj);
     if (visor) {
       visor.mostrar(dibujar);
       return;

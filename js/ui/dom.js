@@ -1,5 +1,7 @@
 // Utilidades de DOM y fórmulas (KaTeX se carga como script global en index.html).
 
+import { enDecimas } from '../core/dinero.js';
+
 /** Crea un elemento: el('div', { class: 'x', onclick: fn }, hijo1, 'texto', …) */
 export function el(etiqueta, atributos = {}, ...hijos) {
   const nodo = document.createElement(etiqueta);
@@ -46,7 +48,7 @@ export function parrafo(...partes) {
 
 /** Formato de dinero en millones de pesos colombianos. */
 export function millones(valor) {
-  return `$${valor.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`;
+  return `$${enDecimas(valor).toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`;
 }
 
 export function numero(valor, decimales = 3) {

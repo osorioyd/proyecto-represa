@@ -33,7 +33,7 @@ export const planta = (id) => PLANTAS.find((p) => p.id === id);
 /** Precio por metro cúbico (M COP/m³). */
 export const costoPorM3 = (p) => p.precioTurno / p.volumen;
 
-/** Costo de los 100 m³ que necesita el campamento con esa planta. */
+/** Costo de los 100 m³ que necesita el campamento con esa planta. Se cobra proporcional: solo el concreto que se usa, sin completar turnos. */
 export const costoNecesidad = (p) => NECESIDAD_M3 * costoPorM3(p);
 
 export function plantaOptima() {
@@ -107,6 +107,9 @@ export const pieza = (id, codigo) => `\\htmlData{pieza=${id}}{${codigo}}`;
 /** Resultado de un paso único según la parte o carta elegida. */
 const segunEleccion = (resultados) => ([eleccion]) => resultados[eleccion];
 
+/** Nombre de cada parte de la integral cíclica, para explicar qué se señaló en cada pasada. */
+const TIPO_DE_FUNCION = Object.freeze({ exp: 'la exponencial', trig: 'la trigonométrica' });
+
 export const NO_ES_COCIENTE = 'No es un cociente de polinomios: no hay fracciones parciales que separar.';
 export const NO_ES_TRIGONOMETRICA = 'No hay potencias trigonométricas ni raíces de a² ± x²: esta herramienta no encaja.';
 
@@ -117,6 +120,7 @@ export const NO_ES_TRIGONOMETRICA = 'No hay potencias trigonométricas ni raíce
  * - 'pieza': señalar una parte de la integral (las partes van marcadas en `tex` con \htmlData y nombradas en `opciones`);
  * - 'carta': elegir una de las `opciones`;
  * - 'cubrir': tapar todas las partes que tienen algo que `revelar` (método de cubrimiento).
+ * Si hay varias pasadas, `pendiente` es el aviso cuando falta esa.
  * `revisar(elecciones)` devuelve { ok, tex, nota } o { ok: false, tex, mensaje } cuando la herramienta ya es la correcta.
  */
 export const MAQUINAS = Object.freeze({
@@ -203,7 +207,7 @@ export const MAQUINAS = Object.freeze({
       exp: {
         ok: false,
         tex: '\\tfrac{x^2}{2}e^{2x} - \\int x^2 e^{2x}\\,dx',
-        mensaje: 'Con u = e²ˣ la integral nueva tiene x²: se complicó (ILATE: la algebraica va antes que la exponencial).',
+        mensaje: 'Señalaste u = e²ˣ y dv = x dx. Al integrar dv aparece x²/2 y la integral nueva, con x²·e²ˣ, es más difícil que la original. Revisa ILATE: u es el tipo de función que sale primero en la lista.',
       },
     }),
   },
@@ -218,12 +222,14 @@ export const MAQUINAS = Object.freeze({
       {
         tipo: 'pieza',
         instruccion: 'Primera pasada: señala la parte que será u.',
+        pendiente: 'Falta la primera pasada: señala la parte que será u.',
         tex: () => `I = \\int ${pieza('exp', 'e^{-x}')}\\,${pieza('trig', '\\sin x')}\\,dx`,
         opciones: { exp: 'u = e⁻ˣ, dv = sen x dx', trig: 'u = sen x, dv = e⁻ˣ dx' },
       },
       {
         tipo: 'pieza',
         instruccion: 'Segunda pasada: señala u en la integral nueva.',
+        pendiente: 'Falta la segunda pasada: señala u en la integral nueva.',
         tex: ([primera]) => (primera === 'exp'
           ? `I = -e^{-x}\\cos x - \\int ${pieza('exp', 'e^{-x}')}\\,${pieza('trig', '\\cos x')}\\,dx`
           : `I = -e^{-x}\\sin x + \\int ${pieza('exp', 'e^{-x}')}\\,${pieza('trig', '\\cos x')}\\,dx`),
@@ -239,7 +245,7 @@ export const MAQUINAS = Object.freeze({
       : {
         ok: false,
         tex: 'I = I',
-        mensaje: 'En la segunda pasada cambiaste el tipo de u: la máquina deshizo la primera y volvió a I = I. Elige el mismo tipo de función las dos veces.',
+        mensaje: `En la primera pasada u fue ${TIPO_DE_FUNCION[primera]}; en la segunda, ${TIPO_DE_FUNCION[segunda]}. Así la segunda deshace a la primera y queda I = I. Señala como u el mismo tipo de función las dos veces.`,
       }),
   },
   potencias: {
@@ -352,7 +358,7 @@ export function revisarMaquina(maquina, valor) {
   const elecciones = Array.isArray(valor?.elecciones) ? valor.elecciones : [];
   if (!herramienta) return { estado: 'incompleta', mensaje: 'Elige una herramienta del tablero antes de encender la máquina.' };
   const pendiente = maquina.pasos.find((paso, i) => !pasoCompleto(paso, elecciones[i]));
-  if (pendiente) return { estado: 'incompleta', mensaje: PENDIENTE[pendiente.tipo] };
+  if (pendiente) return { estado: 'incompleta', mensaje: pendiente.pendiente ?? PENDIENTE[pendiente.tipo] };
   const desvio = mensajeDe(maquina.desvios, herramienta);
   if (!desvio && !maquina.herramientas.includes(herramienta)) {
     return { estado: 'herramienta', mensaje: mensajeDe(maquina.atascos, herramienta) ?? 'Esa herramienta no encaja en esta integral.' };

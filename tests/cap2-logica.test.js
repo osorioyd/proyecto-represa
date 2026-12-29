@@ -61,6 +61,14 @@ test('liquidarContrato cobra el sobrecosto solo si la elección no es la óptima
   assert.throws(() => liquidarContrato('otra'), RangeError);
 });
 
+test('el concreto se cobra proporcional al volumen usado; por turnos completos ganaría la misma planta', () => {
+  for (const p of PLANTAS) {
+    assert.ok(cerca(liquidarContrato(p.id).costo, (p.precioTurno / p.volumen) * NECESIDAD_M3), p.id);
+  }
+  const porTurnosCompletos = (p) => Math.ceil(NECESIDAD_M3 / p.volumen) * p.precioTurno;
+  assert.ok(porTurnosCompletos(planta('rio')) < porTurnosCompletos(planta('andes')));
+});
+
 test('las antiderivadas de referencia derivan en su integrando', () => {
   for (const [nombre, { f, F }] of Object.entries(INTEGRALES)) {
     if (!F) continue;
@@ -149,6 +157,19 @@ test('misión 2: por partes con u = x (ILATE); la cíclica exige el mismo tipo d
   }
   assert.equal(revisarMaquina(MAQUINAS.ciclica, { herramienta: 'partes', elecciones: ['trig', 'exp'] }).estado, 'eleccion');
   assert.equal(revisarMaquina(MAQUINAS.ciclica, { herramienta: 'partes', elecciones: ['exp', 'trig'] }).estado, 'eleccion');
+});
+
+test('por partes: el mensaje dice qué quedó mal y cómo revisarlo, según lo que se señaló', () => {
+  const mensajeCon = (maquina, elecciones) => revisarMaquina(maquina, { herramienta: 'partes', elecciones }).mensaje;
+  assert.match(mensajeCon(MAQUINAS.partes, ['exp']), /u = e²ˣ y dv = x dx.*x².*ILATE/s);
+  assert.match(mensajeCon(MAQUINAS.ciclica, ['exp', 'trig']), /primera pasada u fue la exponencial.*segunda, la trigonométrica/s);
+  assert.match(mensajeCon(MAQUINAS.ciclica, ['trig', 'exp']), /primera pasada u fue la trigonométrica.*segunda, la exponencial/s);
+});
+
+test('con dos pasadas, el aviso de incompleto dice cuál falta', () => {
+  const avisoCon = (elecciones) => revisarMaquina(MAQUINAS.ciclica, { herramienta: 'partes', elecciones });
+  assert.deepEqual(avisoCon([]), { estado: 'incompleta', mensaje: 'Falta la primera pasada: señala la parte que será u.' });
+  assert.deepEqual(avisoCon(['exp']), { estado: 'incompleta', mensaje: 'Falta la segunda pasada: señala u en la integral nueva.' });
 });
 
 test('misión 3: u = cos x en sen³x·cos²x; x = 3 sen θ en la compuerta', () => {

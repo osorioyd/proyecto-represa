@@ -9,6 +9,18 @@ import { altura } from '../../core/terreno.js';
 const INCLINACION_MAXIMA = 1.12; // radianes desde la vertical
 const VELOCIDAD_DE_GIRO = 0.45;
 
+/** Vista aérea desde aguas abajo, relativa al punto de mira: se ven el pueblo, la casa de máquinas, el muro y el embalse. */
+const DIRECCION_INICIAL = new THREE.Vector3(84, 86, 66).normalize();
+const DISTANCIA_INICIAL = { cerca: 82, lejos: 112 };
+const ASPECTO_COMODO = 4 / 3; // en cuadros más angostos hay que alejarse para que la represa quepa a lo ancho
+
+/** Ubica la cámara al abrir el visor, según la forma del cuadro. */
+export function ubicarCamaraInicial(camara, objetivo, { acercar }) {
+  const distancia = (acercar ? DISTANCIA_INICIAL.cerca : DISTANCIA_INICIAL.lejos) * Math.max(1, ASPECTO_COMODO / camara.aspect);
+  camara.position.copy(DIRECCION_INICIAL).multiplyScalar(Math.min(distancia, RADIO_MAXIMO)).add(objetivo);
+  camara.lookAt(objetivo);
+}
+
 /**
  * @param {THREE.PerspectiveCamera} camara  ya ubicada en su posición inicial
  * @param {{ lienzo: HTMLElement, objetivo: THREE.Vector3, girar: boolean }} opciones
