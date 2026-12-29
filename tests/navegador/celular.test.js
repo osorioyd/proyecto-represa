@@ -68,6 +68,8 @@ test('se resuelve un ejercicio tocando la integral, y todo sigue igual al recarg
   await irAlMapa(pagina);
   await abrirFase(pagina, 2);
   const RETO = '#cap2-maquina-rio';
+  await pagina.esperar(`document.querySelector('${RETO} .aviso-cobro')`);
+  assert.match(await texto(pagina, `${RETO} .aviso-cobro`), /incorrecta cuesta \$3,0 M/, 'el cobro se explica antes de responder');
   await pagina.tocar(`${RETO} [data-herramienta="fracciones"]`);
   await pagina.tocar(`${RETO} [data-pieza="den"]`);
   await pagina.tocar(`${RETO} button[type=submit]`);
@@ -75,6 +77,7 @@ test('se resuelve un ejercicio tocando la integral, y todo sigue igual al recarg
   await pagina.tocar(`${RETO} [data-herramienta="sustitucion"]`);
   await pagina.tocar(`${RETO} button[type=submit]`);
   await pagina.esperar(`document.querySelector('${RETO}.pregunta-resuelta')`);
+  assert.equal(await pagina.evaluar(`document.querySelector('${RETO} .aviso-cobro').hidden`), true, 'resuelta, ya no hay nada que cobrar');
   await pagina.tocar(`${RETO} .procedimiento summary`);
   await pagina.esperar(`document.querySelector('${RETO} .procedimiento').open`);
   assert.equal(await pagina.evaluar(`[...document.querySelectorAll('${RETO} .procedimiento p')].some((p) => p.scrollWidth > p.clientWidth + 1)`), false, 'el paso a paso no se corta');

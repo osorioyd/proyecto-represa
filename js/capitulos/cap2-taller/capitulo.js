@@ -189,8 +189,10 @@ export default {
 
       const seccion = el('section', { class: 'decision', id: 'cap2-decision' },
         el('h3', {}, 'Decisión: firma el contrato de concreto'),
-        parrafo(`El campamento necesita ${NECESIDAD_M3} m³. El presupuesto base cubre el concreto al mejor precio posible; `,
-          'cualquier sobrecosto sale del fondo de contingencia. ¿Con cuál planta firmas?'),
+        parrafo(`El campamento necesita ${NECESIDAD_M3} m³. `, el('strong', {}, 'El cobro es proporcional'),
+          `: se pagan solo los ${NECESIDAD_M3} m³ que se usan, no turnos completos.`),
+        parrafo('El presupuesto base cubre el concreto al mejor precio posible; ',
+          'cualquier sobrecosto sale del fondo de contingencia al cerrar la fase. ¿Con cuál planta firmas?'),
         el('div', { class: 'tarjetas-decision' }, fichas),
         confirmacion,
       );

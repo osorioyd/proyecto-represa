@@ -98,6 +98,9 @@ export function crearPregunta(cfg, ctx, alTerminar) {
   let vistaPrevia;
   let widget = null; // reto: interacción propia del capítulo
   let enviar;
+  const avisoDeCobro = el('p', { class: 'aviso-cobro' }, practica
+    ? 'En práctica no se cobra nada.'
+    : `Cada respuesta incorrecta cuesta ${millones(COSTO_ERROR)}. Lo incompleto o mal escrito no se cobra.`);
   const formulario = el('form', { class: 'respuesta', onsubmit: (e) => { e.preventDefault(); enviar(); } });
 
   if (cfg.tipo === 'opcion') {
@@ -146,7 +149,7 @@ export function crearPregunta(cfg, ctx, alTerminar) {
   }
 
   const botonComprobar = el('button', { type: 'submit', class: 'btn btn-pri' }, 'Comprobar');
-  formulario.append(el('div', { class: 'acciones' }, botonComprobar, botonPista, contadorIntentos));
+  formulario.append(el('div', { class: 'acciones' }, botonComprobar, botonPista, contadorIntentos), avisoDeCobro);
 
   function actualizarVista() {
     vistaPrevia.actualizar(campo.value);
@@ -199,6 +202,7 @@ export function crearPregunta(cfg, ctx, alTerminar) {
     acertada = acierto;
     seccion.classList.add(acierto ? 'pregunta-resuelta' : 'pregunta-fallida');
     formulario.querySelectorAll('input, button').forEach((n) => { n.disabled = true; });
+    avisoDeCobro.hidden = true;
     widget?.bloquear?.();
     zonaSolucion.hidden = false;
     const pasos = cfg.pasos ?? ctx.procedimientos?.[cfg.id];

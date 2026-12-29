@@ -4,6 +4,7 @@
 import { el, millones } from './dom.js';
 import { icono } from './iconos.js';
 import { crearPregunta, COSTO_ERROR, COSTO_PISTA, REP_PRIMER_INTENTO, REP_CON_REINTENTOS } from './pregunta.js';
+import { enDecimas } from '../core/dinero.js';
 import { ETAPAS, porcentajeObra } from '../core/obra.js';
 import { OBJETIVOS, objetivosCumplidos, estrellasPorObjetivos } from '../core/recompensas.js';
 import { sonar, SONIDO } from './sonido.js';
@@ -52,7 +53,7 @@ export function reglasGenerales() {
  * guarda el resumen y lo celebra. Devuelve { perdidas, estrellas, reputacion, cumplidos }.
  */
 export function cerrarFase(estado, capitulo, { fondoAlInicio, repAlInicio, aciertos, preguntas, decisionOptima }) {
-  const perdidas = Math.round((fondoAlInicio - estado.fondo) * 100) / 100;
+  const perdidas = enDecimas(fondoAlInicio - estado.fondo);
   const cumplidos = objetivosCumplidos({ perdidas, decisionOptima });
   const estrellas = estrellasPorObjetivos(cumplidos);
   const reputacion = estado.reputacion - repAlInicio;

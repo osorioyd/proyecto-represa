@@ -2,6 +2,7 @@
 // Cada jugador del navegador tiene su partida guardada en su propia clave; si el almacenamiento falla, el juego sigue
 // en memoria. El ranking de mejores obras es común a todos los jugadores (core/ranking.js).
 
+import { enDecimas } from './dinero.js';
 import { crearRanking } from './ranking.js';
 
 export const FONDO_INICIAL = 100; // millones de pesos (M COP)
@@ -36,8 +37,6 @@ function fechaDeHoy() {
   const dos = (n) => String(n).padStart(2, '0');
   return `${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}-${dos(hoy.getDate())}`;
 }
-/** Dinero en millones con dos decimales: evita restos como 69.99999. */
-const redondear = (millones) => Math.round(millones * 100) / 100;
 const RESULTADOS_EXTRA = new Set(['ganado', 'perdido']);
 
 const esRegistroExtra = (r) => esObjeto(r) && Number.isFinite(r.inicio) && Number.isInteger(r.intentos) && r.intentos >= 0
@@ -161,10 +160,10 @@ export function crearEstado(almacen, { clave: claveInicial = CLAVE_PARTIDA, rank
       guardar();
     },
 
-    /** Descuenta dinero del fondo. Nunca baja de 0. */
+    /** Descuenta dinero del fondo, en décimas de millón, y devuelve lo cobrado. El fondo nunca baja de 0. */
     gastar(monto, motivo, capitulo) {
-      const real = Math.min(Math.max(0, monto), datos.fondo);
-      datos.fondo = redondear(datos.fondo - real);
+      const real = Math.min(enDecimas(Math.max(0, monto)), datos.fondo);
+      datos.fondo = enDecimas(datos.fondo - real);
       datos.bitacora.push({ tipo: 'gasto', monto: real, motivo, capitulo });
       guardar();
       return real;
@@ -176,12 +175,12 @@ export function crearEstado(almacen, { clave: claveInicial = CLAVE_PARTIDA, rank
      */
     recibirBono({ fondo, reputacion }, motivo) {
       const bono = { fondo: Math.max(0, fondo), reputacion: Math.max(0, reputacion) };
-      datos.fondo = redondear(datos.fondo + bono.fondo);
+      datos.fondo = enDecimas(datos.fondo + bono.fondo);
       datos.reputacion += bono.reputacion;
       for (const enCurso of Object.values(datos.enCurso)) {
         const inicio = enCurso?.inicio;
         if (!esObjeto(inicio)) continue; // progreso dañado: el capítulo lo rehace al abrirse
-        if (Number.isFinite(inicio.fondo)) inicio.fondo = redondear(inicio.fondo + bono.fondo);
+        if (Number.isFinite(inicio.fondo)) inicio.fondo = enDecimas(inicio.fondo + bono.fondo);
         if (Number.isFinite(inicio.reputacion)) inicio.reputacion += bono.reputacion;
       }
       datos.bitacora.push({ tipo: 'bono', ...bono, motivo });
